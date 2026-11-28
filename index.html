@@ -1773,8 +1773,12 @@ function renderUsoTabla(list) {
 
 function filtrarUsoClientes() {
   const q = (document.getElementById('uso-search').value || '').toLowerCase().trim();
-  const all = clientes.filter(c => !c.eliminado_en && !INTERNAL_EMAILS.includes(c.email));
-  renderUsoTabla(q ? all.filter(c => (c.email||'').toLowerCase().includes(q) || (c.nombre||'').toLowerCase().includes(q)) : all);
+  if (q) {
+    const all = clientes.filter(c => !c.eliminado_en);
+    renderUsoTabla(all.filter(c => (c.email||'').toLowerCase().includes(q) || (c.nombre||'').toLowerCase().includes(q)));
+  } else {
+    renderUsoTabla(clientes.filter(c => !c.eliminado_en && !INTERNAL_EMAILS.includes(c.email)));
+  }
 }
 
 function renderUsoOverview() {
