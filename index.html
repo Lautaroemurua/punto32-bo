@@ -696,6 +696,7 @@ let selectedId = null;
 let auditChart = null;
 let usoChartPlan = null, usoChartEstado = null, usoClienteChart = null;
 let usoClienteSeleccionado = null;
+let usoResumenHoy = null;
 let rejectOpenId = null;
 let refreshTimer = null;
 
@@ -832,13 +833,13 @@ function clientStatus(c) {
 
 // CLIENTES
 function renderStats(list) {
-  const real = list.filter(c => !INTERNAL_EMAILS.includes(c.email));
-  const activos    = real.filter(c => !c.eliminado_en && c.activo && c.dayleft !== 9999 && c.dayleft > 0 && (c.plan||'').toLowerCase() !== 'trial').length;
-  const trials     = real.filter(c => !c.eliminado_en && c.activo && (c.plan||'').toLowerCase() === 'trial').length;
-  const vencidos   = real.filter(c => !c.eliminado_en && !c.activo && c.vencimiento).length;
-  const sinFecha   = real.filter(c => !c.eliminado_en && c.activo && c.dayleft === 9999 && (c.plan||'').toLowerCase() !== 'trial').length;
-  const manuales   = real.filter(c => !c.eliminado_en && c.modificado_manualmente).length;
-  const eliminados = real.filter(c => c.eliminado_en).length;
+  const eliminados = list.filter(c => c.eliminado_en && !INTERNAL_EMAILS.includes(c.email)).length;
+  const real = list.filter(c => !INTERNAL_EMAILS.includes(c.email) && !c.eliminado_en);
+  const activos    = real.filter(c => c.activo && c.dayleft !== 9999 && c.dayleft > 0 && (c.plan||'').toLowerCase() !== 'trial').length;
+  const trials     = real.filter(c => c.activo && (c.plan||'').toLowerCase() === 'trial').length;
+  const vencidos   = real.filter(c => !c.activo && c.vencimiento).length;
+  const sinFecha   = real.filter(c => c.activo && c.dayleft === 9999 && (c.plan||'').toLowerCase() !== 'trial').length;
+  const manuales   = real.filter(c => c.modificado_manualmente).length;
   document.getElementById('stats').innerHTML = `
     <div class="stat-tile"><div class="num">${real.length}</div><div class="lbl">Total</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--ok)">${activos}</div><div class="lbl">Activos</div></div>
@@ -902,7 +903,7 @@ function renderClientes(list) {
 function filterClientes() {
   const q = (document.getElementById('q-clientes').value || '').toLowerCase();
   const showDeleted = document.getElementById('chk-eliminados').checked;
-  let list = showDeleted ? clientes : clientes.filter(c => !c.eliminado_en);
+  let list = showDeleted ? clientes.filter(c => c.eliminado_en) : clientes.filter(c => !c.eliminado_en);
   if (q) list = list.filter(c => (c.nombre||'').toLowerCase().includes(q) || c.email.toLowerCase().includes(q));
   renderClientes(list);
 }
@@ -1026,7 +1027,8 @@ function renderSolicitudes() {
   const paraAprobar = solicitudes.filter(s => s.solicitante !== creds.email && s.estado === 'pendiente');
   const propias     = solicitudes.filter(s => s.solicitante === creds.email);
   const badge = document.getElementById('badge-sol');
-  if (paraAprobar.length) { badge.textContent = paraAprobar.length; badge.hidden = false; } else { badge.hidden = true; }
+  const totalSolPending = solicitudes.filter(s => s.estado === 'pendiente').length;
+  if (totalSolPending) { badge.textContent = totalSolPending; badge.hidden = false; } else { badge.hidden = true; }
   const st = document.getElementById('st-solicitudes');
   st.hidden = true;
   const secAprob = document.getElementById('sec-para-aprobar'), secProp = document.getElementById('sec-propias');
@@ -1650,7 +1652,8 @@ function renderAcciones() {
   if (estado === 'pendiente') {
     const paraAprobar = accionesItems.filter(s => s.solicitante !== creds.email);
     const propias     = accionesItems.filter(s => s.solicitante === creds.email);
-    if (paraAprobar.length) { badge.textContent = paraAprobar.length; badge.hidden = false; } else { badge.hidden = true; }
+    const totalAccPending = accionesItems.length;
+    if (totalAccPending) { badge.textContent = totalAccPending; badge.hidden = false; } else { badge.hidden = true; }
 
     if (paraAprobar.length) {
       document.getElementById('cnt-acc-para').textContent = paraAprobar.length;
@@ -1791,13 +1794,22 @@ function renderUsoOverview() {
   const activos7d     = all.filter(c => c.ultima_vez_visto && (now - new Date(c.ultima_vez_visto)) < 7 * 86400000).length;
   const activos30d    = all.filter(c => c.ultima_vez_visto && (now - new Date(c.ultima_vez_visto)) < 30 * 86400000).length;
 
+  const hoyHtml = usoResumenHoy ? `
+    <div style="width:100%;height:1px;background:var(--border);flex-basis:100%;margin:4px 0 2px"></div>
+    <div style="width:100%;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;flex-basis:100%;margin-bottom:-4px">Hoy</div>
+    <div class="stat-tile"><div class="num" style="color:var(--ok)">${usoResumenHoy.ventas}</div><div class="lbl">Ventas</div></div>
+    <div class="stat-tile"><div class="num" style="color:var(--accent)">${usoResumenHoy.facturas}</div><div class="lbl">Facturas</div></div>
+    <div class="stat-tile"><div class="num">${usoResumenHoy.logins}</div><div class="lbl">Logins</div></div>
+    <div class="stat-tile"><div class="num">${usoResumenHoy.cierres}</div><div class="lbl">Cierres</div></div>
+    <div class="stat-tile"><div class="num">${usoResumenHoy.clientes_activos_hoy}</div><div class="lbl">Locales activos</div></div>` : '';
+
   document.getElementById('uso-stats').innerHTML = `
     <div class="stat-tile"><div class="num" style="color:var(--ok)">${totalActivos}</div><div class="lbl">Activos</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--accent)">${trialsActivos}</div><div class="lbl">Trials</div></div>
     <div class="stat-tile"><div class="num">${altaEsteMes}</div><div class="lbl">Altas este mes</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--warn)">${porVencer}</div><div class="lbl">Por vencer ≤7d</div></div>
     <div class="stat-tile"><div class="num">${activos7d}</div><div class="lbl">Activos 7d</div></div>
-    <div class="stat-tile"><div class="num">${activos30d}</div><div class="lbl">Activos 30d</div></div>`;
+    <div class="stat-tile"><div class="num">${activos30d}</div><div class="lbl">Activos 30d</div></div>${hoyHtml}`;
 
   const gridColors = { mensual:'#6366f1', trimestral:'#8b5cf6', semestral:'#10b981', anual:'#06b6d4', trial:'#f59e0b', otro:'#94a3b8' };
   const planLabels = { mensual:'Mensual', trimestral:'Trimestral', semestral:'Semestral', anual:'Anual', trial:'Trial', otro:'Otro' };
@@ -1932,6 +1944,10 @@ async function loadUso() {
       return;
     }
   }
+  api('/clientes/admin/eventos-resumen').then(d => {
+    usoResumenHoy = d.resumen || null;
+    if (!document.getElementById('uso-overview').hidden) renderUsoOverview();
+  }).catch(() => {});
   renderUsoOverview();
 }
 
