@@ -1886,7 +1886,7 @@ async function loadUsoClienteEventos(c) {
   const listEl = document.getElementById('uso-eventos-list');
   listEl.innerHTML = '<div class="loading"><div class="spinner"></div> Cargando…</div>';
   try {
-    const d = await api(`/admin/${c.id}/eventos?limit=30`);
+    const d = await api(`/clientes/${c.id}/eventos?limit=30`);
     const eventos = d.eventos || [];
     if (!eventos.length) {
       listEl.innerHTML = `<p style="color:var(--muted);font-size:13px;text-align:center;padding:16px">Sin eventos registrados${c.ultima_vez_visto ? '. Último acceso: ' + fmtRel(c.ultima_vez_visto) : ''}.</p>`;
