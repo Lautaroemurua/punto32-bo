@@ -684,6 +684,9 @@ textarea { resize: vertical; min-height: 80px; }
 
 <script>
 const API = 'https://factura-pro-backend.onrender.com';
+const ALPHA_EMAILS = ['32bitstest@gmail.com'];
+const ADMIN_EMAILS_BO = ['moralesleandro21@gmail.com', 'lautaroemurua@gmail.com'];
+const INTERNAL_EMAILS = [...ALPHA_EMAILS, ...ADMIN_EMAILS_BO];
 
 let creds = null;        // { jwt, email }
 let clientes = [];
@@ -829,14 +832,15 @@ function clientStatus(c) {
 
 // CLIENTES
 function renderStats(list) {
-  const activos    = list.filter(c => !c.eliminado_en && c.activo && c.dayleft !== 9999 && c.dayleft > 0 && (c.plan||'').toLowerCase() !== 'trial').length;
-  const trials     = list.filter(c => !c.eliminado_en && c.activo && (c.plan||'').toLowerCase() === 'trial').length;
-  const vencidos   = list.filter(c => !c.eliminado_en && !c.activo && c.vencimiento).length;
-  const sinFecha   = list.filter(c => !c.eliminado_en && c.activo && c.dayleft === 9999 && (c.plan||'').toLowerCase() !== 'trial').length;
-  const manuales   = list.filter(c => !c.eliminado_en && c.modificado_manualmente).length;
-  const eliminados = list.filter(c => c.eliminado_en).length;
+  const real = list.filter(c => !INTERNAL_EMAILS.includes(c.email));
+  const activos    = real.filter(c => !c.eliminado_en && c.activo && c.dayleft !== 9999 && c.dayleft > 0 && (c.plan||'').toLowerCase() !== 'trial').length;
+  const trials     = real.filter(c => !c.eliminado_en && c.activo && (c.plan||'').toLowerCase() === 'trial').length;
+  const vencidos   = real.filter(c => !c.eliminado_en && !c.activo && c.vencimiento).length;
+  const sinFecha   = real.filter(c => !c.eliminado_en && c.activo && c.dayleft === 9999 && (c.plan||'').toLowerCase() !== 'trial').length;
+  const manuales   = real.filter(c => !c.eliminado_en && c.modificado_manualmente).length;
+  const eliminados = real.filter(c => c.eliminado_en).length;
   document.getElementById('stats').innerHTML = `
-    <div class="stat-tile"><div class="num">${list.length}</div><div class="lbl">Total</div></div>
+    <div class="stat-tile"><div class="num">${real.length}</div><div class="lbl">Total</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--ok)">${activos}</div><div class="lbl">Activos</div></div>
     ${trials > 0 ? `<div class="stat-tile"><div class="num" style="color:var(--accent)">${trials}</div><div class="lbl">Trials</div></div>` : ''}
     <div class="stat-tile"><div class="num" style="color:var(--danger)">${vencidos}</div><div class="lbl">Vencidos</div></div>
@@ -854,10 +858,15 @@ function renderClientes(list) {
     const diasHtml = dias === null ? '<span style="color:var(--muted)">—</span>'
       : `<span style="font-variant-numeric:tabular-nums;font-weight:600;color:${dias <= 0 ? 'var(--danger)' : dias <= 7 ? 'var(--warn)' : 'var(--ok)'}">${dias > 0 ? '+' : ''}${dias}</span>`;
     const manualBadge = c.modificado_manualmente ? ' <span class="badge b-indigo" style="font-size:10px">Manual</span>' : '';
+    const internalBadge = ALPHA_EMAILS.includes(c.email)
+      ? ' <span class="badge b-gray" style="font-size:10px" title="Cuenta alpha — excluida de métricas">Alpha</span>'
+      : ADMIN_EMAILS_BO.includes(c.email)
+      ? ' <span class="badge b-indigo" style="font-size:10px" title="Admin interno — excluido de métricas">Admin</span>'
+      : '';
     const elimBadge = c.eliminado_en ? ` <span class="badge b-red" style="font-size:10px" title="Eliminado por ${esc(c.eliminado_por||'')} el ${fmtDate(c.eliminado_en)}">Eliminado</span>` : '';
     const elimInfo = c.eliminado_en ? `<div class="td-sub" style="color:var(--danger);font-size:11px">🗂 Comprobantes conservados · ${esc(c.motivo_eliminacion||'')}</div>` : '';
     return `<tr class="${rowCls}" style="${c.eliminado_en ? 'opacity:.65' : ''}">
-      <td><div class="td-name">${esc(c.nombre || '—')}${manualBadge}${elimBadge}</div><div class="td-sub">${esc(c.email)}</div>${elimInfo}</td>
+      <td><div class="td-name">${esc(c.nombre || '—')}${manualBadge}${internalBadge}${elimBadge}</div><div class="td-sub">${esc(c.email)}</div>${elimInfo}</td>
       <td style="color:var(--muted)">${esc(c.plan || '—')}</td>
       <td class="td-r">${diasHtml}</td>
       <td><span class="badge ${badgeCls}">${lbl}</span></td>
@@ -1761,7 +1770,7 @@ function renderUsoTabla(list) {
 
 function filtrarUsoClientes() {
   const q = (document.getElementById('uso-search').value || '').toLowerCase().trim();
-  const all = clientes.filter(c => !c.eliminado_en);
+  const all = clientes.filter(c => !c.eliminado_en && !INTERNAL_EMAILS.includes(c.email));
   renderUsoTabla(q ? all.filter(c => (c.email||'').toLowerCase().includes(q) || (c.nombre||'').toLowerCase().includes(q)) : all);
 }
 
@@ -1769,7 +1778,7 @@ function renderUsoOverview() {
   if (!clientes.length) return;
   if (usoChartPlan) { usoChartPlan.destroy(); usoChartPlan = null; }
   if (usoChartEstado) { usoChartEstado.destroy(); usoChartEstado = null; }
-  const all = clientes.filter(c => !c.eliminado_en);
+  const all = clientes.filter(c => !c.eliminado_en && !INTERNAL_EMAILS.includes(c.email));
   const isTrialPlan = c => (c.plan || '').toLowerCase() === 'trial';
   const now = Date.now();
 
