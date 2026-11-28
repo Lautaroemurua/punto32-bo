@@ -467,49 +467,56 @@ textarea { resize: vertical; min-height: 80px; }
 
     <!-- USO -->
     <div id="tab-uso" hidden>
-      <div class="toolbar" style="margin-bottom:16px">
-        <select id="uso-periodo" style="background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 12px;font-size:13px;font-family:var(--ff-b);cursor:pointer">
-          <option value="30">Últimos 30 días</option>
-          <option value="90" selected>Últimos 90 días</option>
-          <option value="180">Últimos 6 meses</option>
-          <option value="365">Último año</option>
-          <option value="0">Todo el tiempo</option>
-        </select>
-        <button class="btn btn-outline btn-sm" id="btn-refresh-uso">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-          Actualizar
-        </button>
+      <div id="uso-banner" hidden style="display:flex;align-items:center;gap:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13px">
+        <span style="color:var(--warn);font-size:16px">⚠</span>
+        <span id="uso-banner-msg" style="flex:1;color:var(--text)"></span>
+        <button id="uso-banner-ver" class="btn btn-outline btn-sm">Ver</button>
+        <button id="uso-banner-close" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:2px 6px">✕</button>
       </div>
-      <div class="stat-row" id="uso-stats"></div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
-        <div class="chart-card">
-          <div class="chart-heading">Distribución por plan</div>
-          <canvas id="uso-chart-plan" style="max-height:200px"></canvas>
+      <div id="uso-overview">
+        <div class="toolbar" style="margin-bottom:16px">
+          <input id="uso-search" type="search" placeholder="Buscar cliente…" style="background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 12px;font-size:13px;font-family:var(--ff-b);flex:1;min-width:0;outline:none">
+          <button class="btn btn-outline btn-sm" id="btn-refresh-uso">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Actualizar
+          </button>
         </div>
-        <div class="chart-card">
-          <div class="chart-heading">Estado de suscripciones</div>
-          <canvas id="uso-chart-estado" style="max-height:200px"></canvas>
+        <div class="stat-row" id="uso-stats"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:20px">
+          <div class="chart-card">
+            <div class="chart-heading">Distribución por plan</div>
+            <canvas id="uso-chart-plan" style="max-height:200px"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-heading">Estado de suscripciones</div>
+            <canvas id="uso-chart-estado" style="max-height:200px"></canvas>
+          </div>
         </div>
-      </div>
-      <div class="chart-card" style="margin-bottom:16px">
-        <div class="chart-heading" id="uso-altas-heading">Altas de clientes</div>
-        <canvas id="uso-chart-altas" height="80"></canvas>
-      </div>
-      <div class="chart-card" style="margin-bottom:16px">
-        <div class="chart-heading">Actividad de uso (clientes conectados por semana)</div>
-        <canvas id="uso-chart-actividad" height="80"></canvas>
-        <div id="uso-actividad-empty" style="display:none;text-align:center;padding:20px 16px;font-size:12px;color:var(--muted)">
-          Los datos de actividad empezarán a acumularse tras el próximo deploy del backend.
-        </div>
-      </div>
-      <div id="uso-inactivos-wrap" hidden>
-        <div class="section-title">Sin actividad reciente (activos sin acceso &gt; 30 días)</div>
+        <div class="section-title" style="margin-bottom:10px">Clientes — click para ver actividad</div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Cliente</th><th>Plan</th><th class="td-r">Días rest.</th><th>Último acceso</th><th>Alta</th></tr></thead>
-            <tbody id="uso-tbody-inactivos"></tbody>
+            <thead><tr><th>Cliente</th><th>Plan</th><th>Estado</th><th>Último acceso</th><th style="text-align:center">Act.</th></tr></thead>
+            <tbody id="uso-tbody-clientes"></tbody>
           </table>
         </div>
+      </div>
+      <div id="uso-detalle" hidden>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+          <button id="uso-back-btn" class="btn btn-outline btn-sm">← Volver</button>
+          <div>
+            <div id="uso-det-name" style="font-family:var(--ff-h);font-size:16px;font-weight:600"></div>
+            <div id="uso-det-email" style="font-size:12px;color:var(--muted)"></div>
+          </div>
+        </div>
+        <div class="stat-row" id="uso-det-stats" style="margin-bottom:16px"></div>
+        <div class="chart-card" style="margin-bottom:16px">
+          <div class="chart-heading">Actividad últimas 8 semanas (conexiones al abrir la app)</div>
+          <div style="position:relative;height:160px">
+            <canvas id="uso-chart-cliente"></canvas>
+          </div>
+        </div>
+        <div class="section-title" style="margin-bottom:10px">Eventos recientes</div>
+        <div id="uso-eventos-list" style="display:flex;flex-direction:column;gap:6px"></div>
       </div>
     </div>
 
@@ -684,7 +691,8 @@ let logItems = [];
 let solicitudes = [];
 let selectedId = null;
 let auditChart = null;
-let usoChartPlan = null, usoChartEstado = null, usoChartAltas = null, usoChartActividad = null;
+let usoChartPlan = null, usoChartEstado = null, usoClienteChart = null;
+let usoClienteSeleccionado = null;
 let rejectOpenId = null;
 let refreshTimer = null;
 
@@ -1724,35 +1732,63 @@ async function cancelarAccion(id) {
 
 // USO
 function destroyUsoCharts() {
-  [usoChartPlan, usoChartEstado, usoChartAltas, usoChartActividad].forEach(c => { if (c) c.destroy(); });
-  usoChartPlan = usoChartEstado = usoChartAltas = usoChartActividad = null;
+  [usoChartPlan, usoChartEstado, usoClienteChart].forEach(c => { if (c) c.destroy(); });
+  usoChartPlan = usoChartEstado = usoClienteChart = null;
 }
 
-function renderUso() {
-  if (!clientes.length) return;
-  destroyUsoCharts();
+function usoActDot(c) {
+  const t = c.ultima_vez_visto ? Date.now() - new Date(c.ultima_vez_visto) : null;
+  if (t === null) return '<span title="Sin actividad registrada" style="color:var(--muted)">●</span>';
+  if (t < 7 * 86400000)  return '<span title="Activo esta semana" style="color:var(--ok)">●</span>';
+  if (t < 30 * 86400000) return '<span title="Activo este mes" style="color:var(--warn)">●</span>';
+  return '<span title="Sin actividad > 30d" style="color:var(--danger)">●</span>';
+}
+
+function renderUsoTabla(list) {
+  const tbody = document.getElementById('uso-tbody-clientes');
+  if (!list.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">Sin clientes</td></tr>'; return; }
+  tbody.innerHTML = list.map(c => {
+    const { lbl, badgeCls } = clientStatus(c);
+    return `<tr style="cursor:pointer" onclick="abrirUsoDetalle(${c.id})">
+      <td><div class="td-name">${esc(c.nombre||'—')}</div><div class="td-sub">${esc(c.email)}</div></td>
+      <td><span class="badge b-gray">${esc(c.plan||'—')}</span></td>
+      <td><span class="badge ${badgeCls}">${esc(lbl)}</span></td>
+      <td style="color:var(--muted);font-size:12px">${c.ultima_vez_visto ? fmtRel(c.ultima_vez_visto) : '<span style="color:var(--warn)">Nunca</span>'}</td>
+      <td style="text-align:center">${usoActDot(c)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filtrarUsoClientes() {
+  const q = (document.getElementById('uso-search').value || '').toLowerCase().trim();
   const all = clientes.filter(c => !c.eliminado_en);
-  const days = parseInt(document.getElementById('uso-periodo').value) || 0;
+  renderUsoTabla(q ? all.filter(c => (c.email||'').toLowerCase().includes(q) || (c.nombre||'').toLowerCase().includes(q)) : all);
+}
+
+function renderUsoOverview() {
+  if (!clientes.length) return;
+  if (usoChartPlan) { usoChartPlan.destroy(); usoChartPlan = null; }
+  if (usoChartEstado) { usoChartEstado.destroy(); usoChartEstado = null; }
+  const all = clientes.filter(c => !c.eliminado_en);
   const isTrialPlan = c => (c.plan || '').toLowerCase() === 'trial';
   const now = Date.now();
 
-  const totalActivos = all.filter(c => c.activo && !isTrialPlan(c)).length;
+  const totalActivos  = all.filter(c => c.activo && !isTrialPlan(c)).length;
   const trialsActivos = all.filter(c => c.activo && isTrialPlan(c)).length;
-  const vencidos   = all.filter(c => !c.activo && c.vencimiento).length;
-  const porVencer  = all.filter(c => c.activo && !isTrialPlan(c) && c.dayleft > 0 && c.dayleft <= 7).length;
-  const thisMonth  = new Date().toISOString().slice(0, 7);
-  const altaEsteMes = all.filter(c => c.creado_en && new Date(c.creado_en).toISOString().slice(0,7) === thisMonth).length;
-  const activos7d  = all.filter(c => c.ultima_vez_visto && (now - new Date(c.ultima_vez_visto)) < 7 * 86400000).length;
-  const activos30d = all.filter(c => c.ultima_vez_visto && (now - new Date(c.ultima_vez_visto)) < 30 * 86400000).length;
-  const hasActivity = all.some(c => c.ultima_vez_visto);
+  const vencidos      = all.filter(c => !c.activo && c.vencimiento).length;
+  const porVencer     = all.filter(c => c.activo && !isTrialPlan(c) && c.dayleft > 0 && c.dayleft <= 7).length;
+  const thisMonth     = new Date().toISOString().slice(0, 7);
+  const altaEsteMes   = all.filter(c => c.creado_en && new Date(c.creado_en).toISOString().slice(0,7) === thisMonth).length;
+  const activos7d     = all.filter(c => c.ultima_vez_visto && (now - new Date(c.ultima_vez_visto)) < 7 * 86400000).length;
+  const activos30d    = all.filter(c => c.ultima_vez_visto && (now - new Date(c.ultima_vez_visto)) < 30 * 86400000).length;
 
   document.getElementById('uso-stats').innerHTML = `
     <div class="stat-tile"><div class="num" style="color:var(--ok)">${totalActivos}</div><div class="lbl">Activos</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--accent)">${trialsActivos}</div><div class="lbl">Trials</div></div>
     <div class="stat-tile"><div class="num">${altaEsteMes}</div><div class="lbl">Altas este mes</div></div>
-    <div class="stat-tile"><div class="num" style="color:var(--warn)">${porVencer}</div><div class="lbl">Por vencer</div></div>
-    <div class="stat-tile"><div class="num" style="${activos7d ? '' : 'color:var(--muted)'}">${hasActivity ? activos7d : '—'}</div><div class="lbl">Activos 7d</div></div>
-    <div class="stat-tile"><div class="num" style="${activos30d ? '' : 'color:var(--muted)'}">${hasActivity ? activos30d : '—'}</div><div class="lbl">Activos 30d</div></div>`;
+    <div class="stat-tile"><div class="num" style="color:var(--warn)">${porVencer}</div><div class="lbl">Por vencer ≤7d</div></div>
+    <div class="stat-tile"><div class="num">${activos7d}</div><div class="lbl">Activos 7d</div></div>
+    <div class="stat-tile"><div class="num">${activos30d}</div><div class="lbl">Activos 30d</div></div>`;
 
   const gridColors = { mensual:'#6366f1', trimestral:'#8b5cf6', semestral:'#10b981', anual:'#06b6d4', trial:'#f59e0b', otro:'#94a3b8' };
   const planLabels = { mensual:'Mensual', trimestral:'Trimestral', semestral:'Semestral', anual:'Anual', trial:'Trial', otro:'Otro' };
@@ -1767,7 +1803,6 @@ function renderUso() {
     data: { labels: planKeys.map(k => planLabels[k] || k), datasets: [{ data: planKeys.map(k => planMap[k]), backgroundColor: planKeys.map(k => gridColors[k] || '#94a3b8'), borderWidth: 0 }] },
     options: { cutout:'65%', plugins:{ legend:{ position:'right', labels:{ color:'#8892a4', boxWidth:12, padding:12, font:{size:12} } } }, responsive:true, maintainAspectRatio:true }
   });
-
   const estadoData = [
     { lbl:'Activos', val: totalActivos - porVencer, color:'#10b981' },
     { lbl:'Trial',   val: trialsActivos, color:'#6366f1' },
@@ -1780,63 +1815,101 @@ function renderUso() {
     options: { cutout:'65%', plugins:{ legend:{ position:'right', labels:{ color:'#8892a4', boxWidth:12, padding:12, font:{size:12} } } }, responsive:true, maintainAspectRatio:true }
   });
 
-  const nMonths = days > 0 ? Math.min(12, Math.max(1, Math.ceil(days / 30))) : 12;
-  const months = [];
-  const nowDate = new Date();
-  for (let i = nMonths - 1; i >= 0; i--) {
-    const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - i, 1);
-    months.push({ key: d.toISOString().slice(0,7), lbl: d.toLocaleDateString('es-AR', { month:'short', year:'2-digit' }) });
-  }
-  const altasByMonth = {};
-  months.forEach(m => altasByMonth[m.key] = 0);
-  all.forEach(c => {
-    if (c.creado_en) { const k = new Date(c.creado_en).toISOString().slice(0,7); if (k in altasByMonth) altasByMonth[k]++; }
-  });
-  document.getElementById('uso-altas-heading').textContent = `Altas de clientes (${nMonths === 12 ? 'últimos 12 meses' : nMonths + ' meses'})`;
-  usoChartAltas = new Chart(document.getElementById('uso-chart-altas'), {
-    type: 'bar',
-    data: { labels: months.map(m => m.lbl), datasets: [{ label:'Altas', data: months.map(m => altasByMonth[m.key]), backgroundColor:'rgba(99,102,241,.7)', borderRadius:4 }] },
-    options: { plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ color:'#8892a4' }, grid:{ color:'rgba(255,255,255,.04)' } }, y:{ ticks:{ color:'#8892a4', precision:0 }, grid:{ color:'rgba(255,255,255,.04)' }, beginAtZero:true } }, responsive:true, maintainAspectRatio:false }
-  });
-
-  const actCtx = document.getElementById('uso-chart-actividad');
-  const actEmpty = document.getElementById('uso-actividad-empty');
-  if (!hasActivity) {
-    actCtx.style.display = 'none'; actEmpty.style.display = '';
+  // Banner inactivos
+  const sinActividad = all.filter(c => c.activo && !isTrialPlan(c) && (!c.ultima_vez_visto || (now - new Date(c.ultima_vez_visto)) > 30 * 86400000));
+  const banner = document.getElementById('uso-banner');
+  if (sinActividad.length) {
+    document.getElementById('uso-banner-msg').textContent = `${sinActividad.length} cliente${sinActividad.length !== 1 ? 's' : ''} activo${sinActividad.length !== 1 ? 's' : ''} sin actividad en los últimos 30 días`;
+    banner.hidden = false;
+    document.getElementById('uso-banner-ver').onclick = () => {
+      document.getElementById('uso-search').value = '';
+      renderUsoTabla(sinActividad);
+    };
   } else {
-    actCtx.style.display = ''; actEmpty.style.display = 'none';
-    const weeks = [];
-    for (let i = 7; i >= 0; i--) {
-      const start = new Date(now - i * 7 * 86400000); start.setHours(0,0,0,0);
-      const end = new Date(start.getTime() + 7 * 86400000);
-      weeks.push({ start, end, lbl: start.toLocaleDateString('es-AR', { day:'2-digit', month:'2-digit' }) });
-    }
-    usoChartActividad = new Chart(actCtx, {
-      type: 'bar',
-      data: { labels: weeks.map(w => w.lbl), datasets: [{ label:'Clientes conectados', data: weeks.map(w => all.filter(c => { if (!c.ultima_vez_visto) return false; const t = new Date(c.ultima_vez_visto); return t >= w.start && t < w.end; }).length), backgroundColor:'rgba(16,185,129,.7)', borderRadius:4 }] },
-      options: { plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ color:'#8892a4' }, grid:{ color:'rgba(255,255,255,.04)' } }, y:{ ticks:{ color:'#8892a4', precision:0 }, grid:{ color:'rgba(255,255,255,.04)' }, beginAtZero:true } }, responsive:true, maintainAspectRatio:false }
-    });
+    banner.hidden = true;
   }
 
-  const inactivosWrap = document.getElementById('uso-inactivos-wrap');
-  if (hasActivity) {
-    const sinActividad = all.filter(c => c.activo && (!c.ultima_vez_visto || (now - new Date(c.ultima_vez_visto)) > 30 * 86400000))
-      .sort((a, b) => { if (!a.ultima_vez_visto) return -1; if (!b.ultima_vez_visto) return 1; return new Date(a.ultima_vez_visto) - new Date(b.ultima_vez_visto); })
-      .slice(0, 20);
-    if (sinActividad.length) {
-      document.getElementById('uso-tbody-inactivos').innerHTML = sinActividad.map(c => {
-        const { lbl, badgeCls, dias } = clientStatus(c);
-        return `<tr>
-          <td><div class="td-name">${esc(c.nombre||'—')}</div><div class="td-sub">${esc(c.email)}</div></td>
-          <td><span class="badge ${badgeCls}">${esc(lbl)}</span></td>
-          <td class="td-r" style="font-weight:600;color:${dias <= 0 ? 'var(--danger)' : dias <= 7 ? 'var(--warn)' : 'var(--ok)'}">${dias !== null ? (dias > 0 ? '+' : '') + dias + 'd' : '—'}</td>
-          <td style="color:var(--muted)">${c.ultima_vez_visto ? fmtRel(c.ultima_vez_visto) : '<span style="color:var(--warn)">Nunca</span>'}</td>
-          <td style="color:var(--muted)">${fmtDate(c.creado_en)}</td>
-        </tr>`;
-      }).join('');
-      inactivosWrap.hidden = false;
-    } else { inactivosWrap.hidden = true; }
-  } else { inactivosWrap.hidden = true; }
+  renderUsoTabla(all);
+}
+
+function abrirUsoDetalle(id) {
+  const c = clientes.find(x => x.id === id);
+  if (!c) return;
+  usoClienteSeleccionado = c;
+  document.getElementById('uso-overview').hidden = true;
+  document.getElementById('uso-detalle').hidden = false;
+  document.getElementById('uso-det-name').textContent = c.nombre || c.email;
+  document.getElementById('uso-det-email').textContent = c.email;
+  const { lbl, badgeCls } = clientStatus(c);
+  document.getElementById('uso-det-stats').innerHTML = `
+    <div class="stat-tile"><div class="num"><span class="badge ${badgeCls}">${esc(lbl)}</span></div><div class="lbl">Estado</div></div>
+    <div class="stat-tile"><div class="num">${c.dayleft === 9999 ? '∞' : c.dayleft}</div><div class="lbl">Días rest.</div></div>
+    <div class="stat-tile"><div class="num" style="font-size:14px">${c.ultima_vez_visto ? fmtRel(c.ultima_vez_visto) : '—'}</div><div class="lbl">Último acceso</div></div>
+    <div class="stat-tile"><div class="num" style="font-size:14px">${fmtDate(c.creado_en)}</div><div class="lbl">Alta</div></div>`;
+  renderUsoClienteChart(c);
+  loadUsoClienteEventos(c);
+}
+
+function cerrarUsoDetalle() {
+  usoClienteSeleccionado = null;
+  document.getElementById('uso-overview').hidden = false;
+  document.getElementById('uso-detalle').hidden = true;
+  if (usoClienteChart) { usoClienteChart.destroy(); usoClienteChart = null; }
+}
+
+function renderUsoClienteChart(c) {
+  if (usoClienteChart) { usoClienteChart.destroy(); usoClienteChart = null; }
+  const now = Date.now();
+  const weeks = [];
+  for (let i = 7; i >= 0; i--) {
+    const start = new Date(now - i * 7 * 86400000); start.setHours(0,0,0,0);
+    const end = new Date(start.getTime() + 7 * 86400000);
+    const lbl = start.toLocaleDateString('es-AR', { day:'2-digit', month:'2-digit' });
+    const activo = c.ultima_vez_visto && new Date(c.ultima_vez_visto) >= start && new Date(c.ultima_vez_visto) < end ? 1 : 0;
+    weeks.push({ lbl, activo });
+  }
+  usoClienteChart = new Chart(document.getElementById('uso-chart-cliente'), {
+    type: 'bar',
+    data: {
+      labels: weeks.map(w => w.lbl),
+      datasets: [{ label:'Conexión', data: weeks.map(w => w.activo), backgroundColor: weeks.map(w => w.activo ? 'rgba(99,102,241,.85)' : 'rgba(99,102,241,.15)'), borderRadius:4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend:{ display:false }, tooltip:{ callbacks:{ label: ctx => ctx.raw ? 'Acceso registrado' : 'Sin actividad' } } },
+      scales: { x:{ ticks:{color:'#8892a4'}, grid:{color:'rgba(255,255,255,.04)'} }, y:{ display:false, beginAtZero:true, max:1.5 } }
+    }
+  });
+}
+
+async function loadUsoClienteEventos(c) {
+  const listEl = document.getElementById('uso-eventos-list');
+  listEl.innerHTML = '<div class="loading"><div class="spinner"></div> Cargando…</div>';
+  try {
+    const d = await api(`/admin/${c.id}/eventos?limit=30`);
+    const eventos = d.eventos || [];
+    if (!eventos.length) {
+      listEl.innerHTML = `<p style="color:var(--muted);font-size:13px;text-align:center;padding:16px">Sin eventos registrados${c.ultima_vez_visto ? '. Último acceso: ' + fmtRel(c.ultima_vez_visto) : ''}.</p>`;
+      return;
+    }
+    const iconMap = { login:'🔑', venta:'🛒', factura_electronica:'🧾', cierre_caja:'📋' };
+    listEl.innerHTML = eventos.map(e => `
+      <div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px">
+        <span style="font-size:18px;flex-shrink:0">${iconMap[e.tipo] || '📌'}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:500;text-transform:capitalize">${esc(e.tipo.replace(/_/g,' '))}</div>
+          ${e.datos ? `<div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(JSON.stringify(e.datos))}</div>` : ''}
+        </div>
+        <div style="font-size:11px;color:var(--muted);flex-shrink:0">${fmtRel(e.created_at)}</div>
+      </div>`).join('');
+  } catch (e) {
+    if (e.message !== 'unauth') listEl.innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`;
+  }
+}
+
+function renderUso() {
+  if (usoClienteSeleccionado) { abrirUsoDetalle(usoClienteSeleccionado.id); return; }
+  renderUsoOverview();
 }
 
 async function loadUso() {
@@ -1850,7 +1923,7 @@ async function loadUso() {
       return;
     }
   }
-  renderUso();
+  renderUsoOverview();
 }
 
 // BOOT
@@ -1874,8 +1947,10 @@ async function loadUso() {
   document.getElementById('btn-refresh-cont').addEventListener('click', () => loadContabilidad(true));
   document.getElementById('fil-cont-mes').addEventListener('change', () => loadContabilidad(true));
   document.getElementById('q-cont').addEventListener('input', filterCont);
-  document.getElementById('btn-refresh-uso').addEventListener('click', loadUso);
-  document.getElementById('uso-periodo').addEventListener('change', renderUso);
+  document.getElementById('btn-refresh-uso').addEventListener('click', () => { clientes = []; loadUso(); });
+  document.getElementById('uso-search').addEventListener('input', filtrarUsoClientes);
+  document.getElementById('uso-back-btn').addEventListener('click', cerrarUsoDetalle);
+  document.getElementById('uso-banner-close').addEventListener('click', () => { document.getElementById('uso-banner').hidden = true; });
   document.getElementById('btn-nuevo-pago').addEventListener('click', () => openPagoModal());
   document.getElementById('btn-cancel-pago').addEventListener('click', closePagoModal);
   document.getElementById('btn-ok-pago').addEventListener('click', confirmPago);
