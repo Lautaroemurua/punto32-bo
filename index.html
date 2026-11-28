@@ -300,6 +300,7 @@ textarea { resize: vertical; min-height: 80px; }
         Contabilidad
         <span class="tab-badge" id="badge-cont" hidden>0</span>
       </button>
+      <button class="tab-btn" data-tab="uso" role="tab">Uso</button>
     </div>
 
     <!-- CLIENTES -->
@@ -461,6 +462,54 @@ textarea { resize: vertical; min-height: 80px; }
           </thead>
           <tbody id="tbody-cont"></tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- USO -->
+    <div id="tab-uso" hidden>
+      <div class="toolbar" style="margin-bottom:16px">
+        <select id="uso-periodo" style="background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 12px;font-size:13px;font-family:var(--ff-b);cursor:pointer">
+          <option value="30">Últimos 30 días</option>
+          <option value="90" selected>Últimos 90 días</option>
+          <option value="180">Últimos 6 meses</option>
+          <option value="365">Último año</option>
+          <option value="0">Todo el tiempo</option>
+        </select>
+        <button class="btn btn-outline btn-sm" id="btn-refresh-uso">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Actualizar
+        </button>
+      </div>
+      <div class="stat-row" id="uso-stats"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
+        <div class="chart-card">
+          <div class="chart-heading">Distribución por plan</div>
+          <canvas id="uso-chart-plan" style="max-height:200px"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-heading">Estado de suscripciones</div>
+          <canvas id="uso-chart-estado" style="max-height:200px"></canvas>
+        </div>
+      </div>
+      <div class="chart-card" style="margin-bottom:16px">
+        <div class="chart-heading" id="uso-altas-heading">Altas de clientes</div>
+        <canvas id="uso-chart-altas" height="80"></canvas>
+      </div>
+      <div class="chart-card" style="margin-bottom:16px">
+        <div class="chart-heading">Actividad de uso (clientes conectados por semana)</div>
+        <canvas id="uso-chart-actividad" height="80"></canvas>
+        <div id="uso-actividad-empty" style="display:none;text-align:center;padding:20px 16px;font-size:12px;color:var(--muted)">
+          Los datos de actividad empezarán a acumularse tras el próximo deploy del backend.
+        </div>
+      </div>
+      <div id="uso-inactivos-wrap" hidden>
+        <div class="section-title">Sin actividad reciente (activos sin acceso &gt; 30 días)</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Cliente</th><th>Plan</th><th class="td-r">Días rest.</th><th>Último acceso</th><th>Alta</th></tr></thead>
+            <tbody id="uso-tbody-inactivos"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -635,6 +684,7 @@ let logItems = [];
 let solicitudes = [];
 let selectedId = null;
 let auditChart = null;
+let usoChartPlan = null, usoChartEstado = null, usoChartAltas = null, usoChartActividad = null;
 let rejectOpenId = null;
 let refreshTimer = null;
 
@@ -739,13 +789,14 @@ async function verifyToken(token) {
 // TABS
 function switchTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ['clientes','solicitudes','auditoria','fiscales','acciones','contabilidad'].forEach(t => document.getElementById(`tab-${t}`).hidden = t !== tab);
+  ['clientes','solicitudes','auditoria','fiscales','acciones','contabilidad','uso'].forEach(t => document.getElementById(`tab-${t}`).hidden = t !== tab);
   if (tab === 'clientes')       loadClientes();
   if (tab === 'solicitudes')    loadSolicitudes(true);
   if (tab === 'auditoria')      loadLog();
   if (tab === 'fiscales')       loadSolicitudesFiscales(true);
   if (tab === 'acciones')       loadAcciones(true);
   if (tab === 'contabilidad')   loadContabilidad(true);
+  if (tab === 'uso')            loadUso();
 }
 
 // UTILS
@@ -761,21 +812,25 @@ function clientStatus(c) {
   if (c.eliminado_en) return { lbl:'Eliminado (lógico)', badgeCls:'b-red', rowCls:'row-bad', dias:null };
   if (!c.activo && !c.vencimiento) return { lbl:'Inactivo', badgeCls:'b-gray', rowCls:'row-gray', dias:null };
   if (!c.activo) { const d = Math.ceil((new Date(c.vencimiento) - Date.now()) / 86400000); return { lbl:'Vencido', badgeCls:'b-red', rowCls:'row-bad', dias:d }; }
-  if (c.dayleft === 9999) return { lbl:'Sin fecha', badgeCls:'b-gray', rowCls:'row-gray', dias:null };
+  const isTrial = (c.plan || '').toLowerCase() === 'trial';
+  if (c.dayleft === 9999) return { lbl: isTrial ? 'Trial' : 'Sin fecha', badgeCls: isTrial ? 'b-indigo' : 'b-gray', rowCls:'row-gray', dias:null };
+  if (isTrial) return { lbl:'Trial', badgeCls:'b-indigo', rowCls:'row-ok', dias:c.dayleft };
   if (c.dayleft <= 7) return { lbl:'Por vencer', badgeCls:'b-yellow', rowCls:'row-warn', dias:c.dayleft };
   return { lbl:'Activo', badgeCls:'b-green', rowCls:'row-ok', dias:c.dayleft };
 }
 
 // CLIENTES
 function renderStats(list) {
-  const activos    = list.filter(c => !c.eliminado_en && c.activo && c.dayleft !== 9999 && c.dayleft > 0).length;
+  const activos    = list.filter(c => !c.eliminado_en && c.activo && c.dayleft !== 9999 && c.dayleft > 0 && (c.plan||'').toLowerCase() !== 'trial').length;
+  const trials     = list.filter(c => !c.eliminado_en && c.activo && (c.plan||'').toLowerCase() === 'trial').length;
   const vencidos   = list.filter(c => !c.eliminado_en && !c.activo && c.vencimiento).length;
-  const sinFecha   = list.filter(c => !c.eliminado_en && c.activo && c.dayleft === 9999).length;
+  const sinFecha   = list.filter(c => !c.eliminado_en && c.activo && c.dayleft === 9999 && (c.plan||'').toLowerCase() !== 'trial').length;
   const manuales   = list.filter(c => !c.eliminado_en && c.modificado_manualmente).length;
   const eliminados = list.filter(c => c.eliminado_en).length;
   document.getElementById('stats').innerHTML = `
     <div class="stat-tile"><div class="num">${list.length}</div><div class="lbl">Total</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--ok)">${activos}</div><div class="lbl">Activos</div></div>
+    ${trials > 0 ? `<div class="stat-tile"><div class="num" style="color:var(--accent)">${trials}</div><div class="lbl">Trials</div></div>` : ''}
     <div class="stat-tile"><div class="num" style="color:var(--danger)">${vencidos}</div><div class="lbl">Vencidos</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--warn)">${sinFecha}</div><div class="lbl">Sin fecha</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--accent)">${manuales}</div><div class="lbl">Manuales</div></div>
@@ -1667,6 +1722,137 @@ async function cancelarAccion(id) {
   }
 }
 
+// USO
+function destroyUsoCharts() {
+  [usoChartPlan, usoChartEstado, usoChartAltas, usoChartActividad].forEach(c => { if (c) c.destroy(); });
+  usoChartPlan = usoChartEstado = usoChartAltas = usoChartActividad = null;
+}
+
+function renderUso() {
+  if (!clientes.length) return;
+  destroyUsoCharts();
+  const all = clientes.filter(c => !c.eliminado_en);
+  const days = parseInt(document.getElementById('uso-periodo').value) || 0;
+  const isTrialPlan = c => (c.plan || '').toLowerCase() === 'trial';
+  const now = Date.now();
+
+  const totalActivos = all.filter(c => c.activo && !isTrialPlan(c)).length;
+  const trialsActivos = all.filter(c => c.activo && isTrialPlan(c)).length;
+  const vencidos   = all.filter(c => !c.activo && c.vencimiento).length;
+  const porVencer  = all.filter(c => c.activo && !isTrialPlan(c) && c.dayleft > 0 && c.dayleft <= 7).length;
+  const thisMonth  = new Date().toISOString().slice(0, 7);
+  const altaEsteMes = all.filter(c => c.creado_en && new Date(c.creado_en).toISOString().slice(0,7) === thisMonth).length;
+  const activos7d  = all.filter(c => c.ultima_vez_visto && (now - new Date(c.ultima_vez_visto)) < 7 * 86400000).length;
+  const activos30d = all.filter(c => c.ultima_vez_visto && (now - new Date(c.ultima_vez_visto)) < 30 * 86400000).length;
+  const hasActivity = all.some(c => c.ultima_vez_visto);
+
+  document.getElementById('uso-stats').innerHTML = `
+    <div class="stat-tile"><div class="num" style="color:var(--ok)">${totalActivos}</div><div class="lbl">Activos</div></div>
+    <div class="stat-tile"><div class="num" style="color:var(--accent)">${trialsActivos}</div><div class="lbl">Trials</div></div>
+    <div class="stat-tile"><div class="num">${altaEsteMes}</div><div class="lbl">Altas este mes</div></div>
+    <div class="stat-tile"><div class="num" style="color:var(--warn)">${porVencer}</div><div class="lbl">Por vencer</div></div>
+    <div class="stat-tile"><div class="num" style="${activos7d ? '' : 'color:var(--muted)'}">${hasActivity ? activos7d : '—'}</div><div class="lbl">Activos 7d</div></div>
+    <div class="stat-tile"><div class="num" style="${activos30d ? '' : 'color:var(--muted)'}">${hasActivity ? activos30d : '—'}</div><div class="lbl">Activos 30d</div></div>`;
+
+  const gridColors = { mensual:'#6366f1', trimestral:'#8b5cf6', semestral:'#10b981', anual:'#06b6d4', trial:'#f59e0b', otro:'#94a3b8' };
+  const planLabels = { mensual:'Mensual', trimestral:'Trimestral', semestral:'Semestral', anual:'Anual', trial:'Trial', otro:'Otro' };
+  const planMap = {};
+  all.filter(c => c.activo).forEach(c => {
+    const pk = ['mensual','trimestral','semestral','anual','trial'].includes((c.plan||'').toLowerCase()) ? (c.plan||'mensual').toLowerCase() : 'otro';
+    planMap[pk] = (planMap[pk] || 0) + 1;
+  });
+  const planKeys = Object.keys(planMap);
+  usoChartPlan = new Chart(document.getElementById('uso-chart-plan'), {
+    type: 'doughnut',
+    data: { labels: planKeys.map(k => planLabels[k] || k), datasets: [{ data: planKeys.map(k => planMap[k]), backgroundColor: planKeys.map(k => gridColors[k] || '#94a3b8'), borderWidth: 0 }] },
+    options: { cutout:'65%', plugins:{ legend:{ position:'right', labels:{ color:'#8892a4', boxWidth:12, padding:12, font:{size:12} } } }, responsive:true, maintainAspectRatio:true }
+  });
+
+  const estadoData = [
+    { lbl:'Activos', val: totalActivos - porVencer, color:'#10b981' },
+    { lbl:'Trial',   val: trialsActivos, color:'#6366f1' },
+    { lbl:'Por vencer', val: porVencer, color:'#f59e0b' },
+    { lbl:'Vencidos', val: vencidos, color:'#ef4444' },
+  ].filter(d => d.val > 0);
+  usoChartEstado = new Chart(document.getElementById('uso-chart-estado'), {
+    type: 'doughnut',
+    data: { labels: estadoData.map(d => d.lbl), datasets: [{ data: estadoData.map(d => d.val), backgroundColor: estadoData.map(d => d.color), borderWidth: 0 }] },
+    options: { cutout:'65%', plugins:{ legend:{ position:'right', labels:{ color:'#8892a4', boxWidth:12, padding:12, font:{size:12} } } }, responsive:true, maintainAspectRatio:true }
+  });
+
+  const nMonths = days > 0 ? Math.min(12, Math.max(1, Math.ceil(days / 30))) : 12;
+  const months = [];
+  const nowDate = new Date();
+  for (let i = nMonths - 1; i >= 0; i--) {
+    const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - i, 1);
+    months.push({ key: d.toISOString().slice(0,7), lbl: d.toLocaleDateString('es-AR', { month:'short', year:'2-digit' }) });
+  }
+  const altasByMonth = {};
+  months.forEach(m => altasByMonth[m.key] = 0);
+  all.forEach(c => {
+    if (c.creado_en) { const k = new Date(c.creado_en).toISOString().slice(0,7); if (k in altasByMonth) altasByMonth[k]++; }
+  });
+  document.getElementById('uso-altas-heading').textContent = `Altas de clientes (${nMonths === 12 ? 'últimos 12 meses' : nMonths + ' meses'})`;
+  usoChartAltas = new Chart(document.getElementById('uso-chart-altas'), {
+    type: 'bar',
+    data: { labels: months.map(m => m.lbl), datasets: [{ label:'Altas', data: months.map(m => altasByMonth[m.key]), backgroundColor:'rgba(99,102,241,.7)', borderRadius:4 }] },
+    options: { plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ color:'#8892a4' }, grid:{ color:'rgba(255,255,255,.04)' } }, y:{ ticks:{ color:'#8892a4', precision:0 }, grid:{ color:'rgba(255,255,255,.04)' }, beginAtZero:true } }, responsive:true, maintainAspectRatio:false }
+  });
+
+  const actCtx = document.getElementById('uso-chart-actividad');
+  const actEmpty = document.getElementById('uso-actividad-empty');
+  if (!hasActivity) {
+    actCtx.style.display = 'none'; actEmpty.style.display = '';
+  } else {
+    actCtx.style.display = ''; actEmpty.style.display = 'none';
+    const weeks = [];
+    for (let i = 7; i >= 0; i--) {
+      const start = new Date(now - i * 7 * 86400000); start.setHours(0,0,0,0);
+      const end = new Date(start.getTime() + 7 * 86400000);
+      weeks.push({ start, end, lbl: start.toLocaleDateString('es-AR', { day:'2-digit', month:'2-digit' }) });
+    }
+    usoChartActividad = new Chart(actCtx, {
+      type: 'bar',
+      data: { labels: weeks.map(w => w.lbl), datasets: [{ label:'Clientes conectados', data: weeks.map(w => all.filter(c => { if (!c.ultima_vez_visto) return false; const t = new Date(c.ultima_vez_visto); return t >= w.start && t < w.end; }).length), backgroundColor:'rgba(16,185,129,.7)', borderRadius:4 }] },
+      options: { plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ color:'#8892a4' }, grid:{ color:'rgba(255,255,255,.04)' } }, y:{ ticks:{ color:'#8892a4', precision:0 }, grid:{ color:'rgba(255,255,255,.04)' }, beginAtZero:true } }, responsive:true, maintainAspectRatio:false }
+    });
+  }
+
+  const inactivosWrap = document.getElementById('uso-inactivos-wrap');
+  if (hasActivity) {
+    const sinActividad = all.filter(c => c.activo && (!c.ultima_vez_visto || (now - new Date(c.ultima_vez_visto)) > 30 * 86400000))
+      .sort((a, b) => { if (!a.ultima_vez_visto) return -1; if (!b.ultima_vez_visto) return 1; return new Date(a.ultima_vez_visto) - new Date(b.ultima_vez_visto); })
+      .slice(0, 20);
+    if (sinActividad.length) {
+      document.getElementById('uso-tbody-inactivos').innerHTML = sinActividad.map(c => {
+        const { lbl, badgeCls, dias } = clientStatus(c);
+        return `<tr>
+          <td><div class="td-name">${esc(c.nombre||'—')}</div><div class="td-sub">${esc(c.email)}</div></td>
+          <td><span class="badge ${badgeCls}">${esc(lbl)}</span></td>
+          <td class="td-r" style="font-weight:600;color:${dias <= 0 ? 'var(--danger)' : dias <= 7 ? 'var(--warn)' : 'var(--ok)'}">${dias !== null ? (dias > 0 ? '+' : '') + dias + 'd' : '—'}</td>
+          <td style="color:var(--muted)">${c.ultima_vez_visto ? fmtRel(c.ultima_vez_visto) : '<span style="color:var(--warn)">Nunca</span>'}</td>
+          <td style="color:var(--muted)">${fmtDate(c.creado_en)}</td>
+        </tr>`;
+      }).join('');
+      inactivosWrap.hidden = false;
+    } else { inactivosWrap.hidden = true; }
+  } else { inactivosWrap.hidden = true; }
+}
+
+async function loadUso() {
+  if (!clientes.length) {
+    document.getElementById('uso-stats').innerHTML = '<div class="loading"><div class="spinner"></div> Cargando…</div>';
+    try {
+      const d = await api('/clientes');
+      clientes = d.clientes || [];
+    } catch (e) {
+      if (e.message !== 'unauth') document.getElementById('uso-stats').innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`;
+      return;
+    }
+  }
+  renderUso();
+}
+
 // BOOT
 (function init() {
   // Bind all event listeners first — must run regardless of auth state
@@ -1688,6 +1874,8 @@ async function cancelarAccion(id) {
   document.getElementById('btn-refresh-cont').addEventListener('click', () => loadContabilidad(true));
   document.getElementById('fil-cont-mes').addEventListener('change', () => loadContabilidad(true));
   document.getElementById('q-cont').addEventListener('input', filterCont);
+  document.getElementById('btn-refresh-uso').addEventListener('click', loadUso);
+  document.getElementById('uso-periodo').addEventListener('change', renderUso);
   document.getElementById('btn-nuevo-pago').addEventListener('click', () => openPagoModal());
   document.getElementById('btn-cancel-pago').addEventListener('click', closePagoModal);
   document.getElementById('btn-ok-pago').addEventListener('click', confirmPago);
