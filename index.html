@@ -306,6 +306,7 @@ textarea { resize: vertical; min-height: 80px; }
     <!-- CLIENTES -->
     <div id="tab-clientes">
       <div class="stat-row" id="stats"></div>
+      <div id="alertas-clientes" hidden style="margin-bottom:12px"></div>
       <div class="toolbar">
         <div class="search-wrap">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
@@ -850,6 +851,26 @@ function renderStats(list) {
     ${eliminados > 0 ? `<div class="stat-tile"><div class="num" style="color:var(--danger)">${eliminados}</div><div class="lbl">Eliminados</div></div>` : ''}`;
 }
 
+function renderAlertasClientes(list) {
+  const real = list.filter(c => !c.eliminado_en && !INTERNAL_EMAILS.includes(c.email));
+  const alertas = [];
+  const ahora = Date.now();
+
+  const venc3d = real.filter(c => c.activo && c.dayleft !== 9999 && c.dayleft <= 3 && c.dayleft > 0 && (c.plan||'').toLowerCase() !== 'trial');
+  if (venc3d.length) alertas.push({ tipo: 'danger', titulo: `${venc3d.length} ${venc3d.length === 1 ? 'cliente vence' : 'clientes vencen'} en ≤3 días`, sub: venc3d.slice(0,3).map(c => c.nombre||c.email).join(', ') + (venc3d.length > 3 ? ` +${venc3d.length-3} más` : '') });
+
+  const sinActividad = real.filter(c => c.activo && c.dayleft !== 9999 && (c.plan||'').toLowerCase() !== 'trial' && c.ultima_vez_visto && (ahora - new Date(c.ultima_vez_visto).getTime()) > 30 * 86400000);
+  if (sinActividad.length) alertas.push({ tipo: 'warn', titulo: `${sinActividad.length} ${sinActividad.length === 1 ? 'cliente activo sin actividad' : 'clientes activos sin actividad'} +30 días`, sub: sinActividad.slice(0,3).map(c => c.nombre||c.email).join(', ') + (sinActividad.length > 3 ? ` +${sinActividad.length-3} más` : '') });
+
+  const trials = real.filter(c => c.activo && (c.plan||'').toLowerCase() === 'trial');
+  if (trials.length) alertas.push({ tipo: 'info', titulo: `${trials.length} trial${trials.length > 1 ? 's' : ''} activo${trials.length > 1 ? 's' : ''}`, sub: trials.slice(0,3).map(c => c.nombre||c.email).join(', ') + (trials.length > 3 ? ` +${trials.length-3} más` : '') });
+
+  const el = document.getElementById('alertas-clientes');
+  if (!alertas.length) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="alert-list">${alertas.map(a => `<div class="alert-card ${a.tipo}"><span class="alert-icon">${a.tipo === 'danger' ? '🔴' : a.tipo === 'warn' ? '⚠️' : 'ℹ️'}</span><div class="alert-body"><div class="alert-title">${esc(a.titulo)}</div><div class="alert-sub">${esc(a.sub)}</div></div></div>`).join('')}</div>`;
+}
+
 function renderClientes(list) {
   const st = document.getElementById('st-clientes'), tbl = document.getElementById('tbl-clientes'), tb = document.getElementById('tbody-c');
   if (!list.length) { st.innerHTML = '<div class="empty"><div class="empty-icon">🧑‍💼</div><p>Sin resultados.</p></div>'; st.hidden = false; tbl.hidden = true; return; }
@@ -915,7 +936,7 @@ async function loadClientes() {
     const includeDeleted = document.getElementById('chk-eliminados').checked;
     const d = await api(`/clientes${includeDeleted ? '?includeDeleted=1' : ''}`);
     clientes = d.clientes || [];
-    renderStats(clientes); filterClientes();
+    renderStats(clientes); filterClientes(); renderAlertasClientes(clientes);
   } catch (e) { if (e.message !== 'unauth') st.innerHTML = `<div class="empty"><p style="color:var(--danger)">${esc(e.message)}</p></div>`; }
 }
 
@@ -1805,6 +1826,7 @@ function renderUsoOverview() {
     <div class="stat-tile"><div class="num" style="color:var(--accent)">${usoResumenHoy.facturas}</div><div class="lbl">Facturas</div></div>
     <div class="stat-tile"><div class="num">${usoResumenHoy.logins}</div><div class="lbl">Logins</div></div>
     <div class="stat-tile"><div class="num">${usoResumenHoy.cierres}</div><div class="lbl">Cierres</div></div>
+    <div class="stat-tile"><div class="num" style="color:var(--warn)">${usoResumenHoy.devoluciones}</div><div class="lbl">Devoluciones</div></div>
     <div class="stat-tile"><div class="num">${usoResumenHoy.clientes_activos_hoy}</div><div class="lbl">Locales activos</div></div>` : '';
 
   document.getElementById('uso-stats').innerHTML = `
