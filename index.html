@@ -493,6 +493,16 @@ textarea { resize: vertical; min-height: 80px; }
             <canvas id="uso-chart-estado" style="max-height:200px"></canvas>
           </div>
         </div>
+        <div style="margin-bottom:20px">
+          <div class="chart-heading" style="margin-bottom:10px">Actividad diaria — últimos 30 días</div>
+          <div class="table-wrap">
+            <div id="uso-hist-st"></div>
+            <table id="uso-hist-tbl" hidden>
+              <thead><tr><th>Fecha</th><th style="text-align:center">Ventas</th><th style="text-align:center">F.E.</th><th style="text-align:center">Cierres</th><th style="text-align:center">Devoluc.</th><th style="text-align:center">Logins</th><th style="text-align:center">Locales</th></tr></thead>
+              <tbody id="uso-hist-tbody"></tbody>
+            </table>
+          </div>
+        </div>
         <div class="section-title" style="margin-bottom:10px">Clientes — click para ver actividad</div>
         <div class="table-wrap">
           <table>
@@ -698,6 +708,7 @@ let auditChart = null;
 let usoChartPlan = null, usoChartEstado = null, usoClienteChart = null;
 let usoClienteSeleccionado = null;
 let usoResumenHoy = null;
+let usoHistorico = null;
 let rejectOpenId = null;
 let refreshTimer = null;
 
@@ -1792,6 +1803,32 @@ function renderUsoTabla(list) {
   }).join('');
 }
 
+function renderUsoHistorico() {
+  const st = document.getElementById('uso-hist-st');
+  const tbl = document.getElementById('uso-hist-tbl');
+  const tb = document.getElementById('uso-hist-tbody');
+  if (!usoHistorico || !usoHistorico.length) {
+    st.innerHTML = '<div class="empty"><p style="color:var(--muted);font-size:12px;padding:12px 0">Sin datos históricos aún — se irán acumulando con el uso.</p></div>';
+    st.hidden = false; tbl.hidden = true; return;
+  }
+  const DIAS_ES = ['dom','lun','mar','mié','jue','vie','sáb'];
+  tb.innerHTML = usoHistorico.map(r => {
+    const d = new Date(r.dia + 'T12:00:00');
+    const fecha = `${DIAS_ES[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
+    const v = n => n ? `<span style="font-weight:600">${n}</span>` : '<span style="color:var(--muted)">—</span>';
+    return `<tr>
+      <td style="font-size:12px;white-space:nowrap;color:var(--muted)">${fecha}</td>
+      <td style="text-align:center">${v(r.ventas)}</td>
+      <td style="text-align:center">${v(r.facturas)}</td>
+      <td style="text-align:center">${v(r.cierres)}</td>
+      <td style="text-align:center">${v(r.devoluciones)}</td>
+      <td style="text-align:center;color:var(--muted)">${r.logins || '—'}</td>
+      <td style="text-align:center;color:var(--muted)">${r.clientes || '—'}</td>
+    </tr>`;
+  }).join('');
+  st.hidden = true; tbl.hidden = false;
+}
+
 function filtrarUsoClientes() {
   const q = (document.getElementById('uso-search').value || '').toLowerCase().trim();
   if (q) {
@@ -1827,7 +1864,7 @@ function renderUsoOverview() {
     <div class="stat-tile"><div class="num">${usoResumenHoy.logins}</div><div class="lbl">Logins</div></div>
     <div class="stat-tile"><div class="num">${usoResumenHoy.cierres}</div><div class="lbl">Cierres</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--warn)">${usoResumenHoy.devoluciones}</div><div class="lbl">Devoluciones</div></div>
-    <div class="stat-tile"><div class="num">${usoResumenHoy.clientes_activos_hoy}</div><div class="lbl">Locales activos</div></div>` : '';
+    <div class="stat-tile"><div class="num">${usoResumenHoy.con_ventas_hoy}</div><div class="lbl">Con ventas</div></div>` : '';
 
   document.getElementById('uso-stats').innerHTML = `
     <div class="stat-tile"><div class="num" style="color:var(--ok)">${totalActivos}</div><div class="lbl">Activos</div></div>
@@ -1974,7 +2011,12 @@ async function loadUso() {
     usoResumenHoy = d.resumen || null;
     if (!document.getElementById('uso-overview').hidden) renderUsoOverview();
   }).catch(() => {});
+  api('/clientes/admin/eventos-historico?dias=30').then(d => {
+    usoHistorico = d.historico || [];
+    if (!document.getElementById('uso-overview').hidden) renderUsoHistorico();
+  }).catch(() => {});
   renderUsoOverview();
+  renderUsoHistorico();
 }
 
 // BOOT
