@@ -1815,7 +1815,7 @@ function renderUsoHistorico() {
   }
   const DIAS_ES = ['dom','lun','mar','mié','jue','vie','sáb'];
   tb.innerHTML = usoHistorico.map(r => {
-    const d = new Date(r.dia + 'T12:00:00');
+    const d = new Date(String(r.dia).substring(0, 10) + 'T12:00:00');
     const fecha = `${DIAS_ES[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
     const v = n => n ? `<span style="font-weight:600">${n}</span>` : '<span style="color:var(--muted)">—</span>';
     return `<tr>
