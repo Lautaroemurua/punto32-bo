@@ -495,11 +495,14 @@ textarea { resize: vertical; min-height: 80px; }
           </div>
         </div>
         <div style="margin-bottom:20px">
-          <div class="chart-heading" style="margin-bottom:10px">Actividad diaria — últimos 30 días</div>
+          <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px">
+            <div class="chart-heading" style="margin-bottom:0">Actividad diaria — últimos 30 días</div>
+            <span style="font-size:11px;color:var(--muted);font-style:italic">Totales consolidados · todos los negocios</span>
+          </div>
           <div class="table-wrap">
             <div id="uso-hist-st"></div>
             <table id="uso-hist-tbl" hidden>
-              <thead><tr><th>Fecha</th><th style="text-align:center">Ventas</th><th style="text-align:center">F.E.</th><th style="text-align:center">Cierres</th><th style="text-align:center">Devoluc.</th><th style="text-align:center">Logins</th><th style="text-align:center">Locales</th></tr></thead>
+              <thead><tr><th>Fecha</th><th style="text-align:center">Ventas</th><th style="text-align:center">F.E.</th><th style="text-align:center">Cierres</th><th style="text-align:center">Devoluc.</th><th style="text-align:center">Logins</th><th style="text-align:center" title="Negocios únicos con actividad ese día">Negocios</th></tr></thead>
               <tbody id="uso-hist-tbody"></tbody>
             </table>
           </div>
