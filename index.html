@@ -606,6 +606,11 @@ textarea { resize: vertical; min-height: 80px; }
           <input id="pago-dias" type="number" min="1" placeholder="30">
         </div>
         <div class="form-group">
+          <label>Fecha del pago <span style="color:var(--danger)">*</span></label>
+          <input id="pago-fecha" type="date">
+          <div class="hint">Fecha en que el cliente pagó (puede ser anterior a hoy)</div>
+        </div>
+        <div class="form-group">
           <label>Concepto</label>
           <select id="pago-concepto" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:9px 12px;font-size:14px;font-family:var(--ff-b)">
             <option value="mensual">Mensual</option>
@@ -1526,6 +1531,7 @@ function openPagoModal(preset = {}) {
   document.getElementById('pago-dias').value = '';
   document.getElementById('pago-comprobante').value = '';
   document.getElementById('pago-obs').value = '';
+  document.getElementById('pago-fecha').value = new Date().toISOString().slice(0, 10);
   document.getElementById('pago-err').hidden = true;
   document.getElementById('modal-pago-bg').hidden = false;
 }
@@ -1538,14 +1544,16 @@ async function confirmPago() {
   const monto = document.getElementById('pago-monto').value;
   const moneda = document.getElementById('pago-moneda').value;
   const concepto = document.getElementById('pago-concepto').value;
+  const fechaPago = document.getElementById('pago-fecha').value;
   const comprobanteUrl = document.getElementById('pago-comprobante').value.trim();
   const observaciones = document.getElementById('pago-obs').value.trim();
   const errEl = document.getElementById('pago-err');
   errEl.hidden = true;
   if (!clienteId) { errEl.textContent = 'Seleccioná un cliente.'; errEl.hidden = false; return; }
   if (!dias || dias < 1) { errEl.textContent = 'Ingresá la cantidad de días a agregar (mínimo 1).'; errEl.hidden = false; return; }
-  const motivo = `Pago ${concepto} — ${dias}d${monto ? ' — ' + fmtMoney(monto, moneda) : ''}`;
-  const datos = { dias, monto: monto || null, moneda, concepto, comprobanteUrl: comprobanteUrl || null, observaciones: observaciones || null };
+  if (!fechaPago) { errEl.textContent = 'Ingresá la fecha del pago.'; errEl.hidden = false; return; }
+  const motivo = `Pago ${concepto} — ${dias}d${monto ? ' — ' + fmtMoney(monto, moneda) : ''} (${fechaPago})`;
+  const datos = { dias, monto: monto || null, moneda, concepto, fechaPago, comprobanteUrl: comprobanteUrl || null, observaciones: observaciones || null };
   const btn = document.getElementById('btn-ok-pago');
   btn.disabled = true; btn.textContent = 'Enviando…';
   try {
