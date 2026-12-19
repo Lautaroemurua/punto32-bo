@@ -2831,8 +2831,10 @@ async function svcSincronizarRender() {
 
   try {
     // Fetch todos los servicios de la cuenta
-    const r = await fetch('https://api.render.com/v1/services?limit=50', {
-      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' }
+    // Render API no permite CORS desde GitHub Pages, usamos proxy
+    const RENDER_API = 'https://corsproxy.io/?url=https://api.render.com/v1/services?limit=50';
+    const r = await fetch(RENDER_API, {
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json', 'x-requested-with': 'XMLHttpRequest' }
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
