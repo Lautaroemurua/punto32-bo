@@ -658,11 +658,18 @@ textarea { resize: vertical; min-height: 80px; }
           <label>Cotización USD → ARS</label>
           <input id="svc-cfg-usd" type="number" min="1" step="10" placeholder="1200">
         </div>
+        <div class="form-group" style="flex:1.5">
+          <label>Render API Key (global)</label>
+          <input id="svc-cfg-render-key" type="password" autocomplete="off" placeholder="rnd_xxxx…" style="font-family:monospace;font-size:12px">
+        </div>
         <button class="btn btn-outline btn-sm" id="btn-svc-cfg-save" style="align-self:flex-end;white-space:nowrap">Guardar config</button>
       </div>
 
       <!-- Stats -->
       <div class="stat-row" id="svc-stats"></div>
+
+      <!-- Consumo Render (API) -->
+      <div id="svc-render-data" style="margin-bottom:16px"></div>
 
       <!-- Split 50/50 -->
       <div class="split-bar" id="svc-split">
@@ -2309,7 +2316,9 @@ let svcInited = false;
 
 function svcLoad() {
   try { svcData = JSON.parse(localStorage.getItem(SVC_KEY) || 'null'); } catch(e) { svcData = null; }
-  if (!svcData) svcData = { config: { ingresosARS: 0, cotizacionUSD: 1200 }, servicios: [] };
+  if (!svcData) svcData = { config: { ingresosARS: 0, cotizacionUSD: 1200, renderApiKey: '' }, servicios: [], renderServices: [] };
+  if (!svcData.config.renderApiKey) svcData.config.renderApiKey = '';
+  if (!svcData.renderServices) svcData.renderServices = [];
 }
 
 function svcSave() {
@@ -2360,15 +2369,19 @@ function svcRenovacionBadge(fecha) {
 function svcRenderStats() {
   const cfg = svcData.config;
   const svcs = svcData.servicios.filter(s => s.estado === 'activo');
-  const costoUSD = svcs.reduce((s, x) => s + (parseFloat(x.costoMensualUSD) || 0), 0);
+  const costoManualUSD = svcs.reduce((s, x) => s + (parseFloat(x.costoMensualUSD) || 0), 0);
+  // Suma Render API (servicios auto-fetched que no estén ya en manual)
+  const renderAutoUSD = (svcData.renderServices || []).reduce((s, x) => s + (parseFloat(x.planUSD) || 0), 0);
+  const costoUSD = costoManualUSD + renderAutoUSD;
   const cotiz = parseFloat(cfg.cotizacionUSD) || 1200;
   const costoARS = costoUSD * cotiz;
   const ingresos = parseFloat(cfg.ingresosARS) || 0;
   const ganancia = ingresos - costoARS;
   const mitad = ganancia / 2;
 
+  const renderLabel = renderAutoUSD > 0 ? ` <small style="font-size:10px;color:var(--muted);display:block;margin-top:2px">incl. Render USD ${renderAutoUSD.toFixed(2)}</small>` : '';
   document.getElementById('svc-stats').innerHTML = `
-    <div class="stat-tile"><div class="num" style="color:var(--danger)">USD ${costoUSD.toFixed(2)}</div><div class="lbl">Costo providers/mes</div></div>
+    <div class="stat-tile"><div class="num" style="color:var(--danger)">USD ${costoUSD.toFixed(2)}</div><div class="lbl">Costo providers/mes${renderLabel}</div></div>
     <div class="stat-tile"><div class="num" style="color:var(--warn)">$${Math.round(costoARS).toLocaleString('es-AR')}</div><div class="lbl">En ARS (cotiz. ${cotiz})</div></div>
     <div class="stat-tile"><div class="num">$${Math.round(ingresos).toLocaleString('es-AR')}</div><div class="lbl">Ingresos brutos</div></div>
     <div class="stat-tile"><div class="num" style="color:${ganancia >= 0 ? 'var(--ok)' : 'var(--danger)'}">$${Math.round(ganancia).toLocaleString('es-AR')}</div><div class="lbl">Ganancia neta</div></div>
@@ -2531,8 +2544,105 @@ function svcRenderLista() {
   }).join('');
 }
 
+const RENDER_PLAN_USD = {
+  starter: 7, standard: 25, plus: 85, pro: 175,
+  'pro_plus': 225, 'pro-plus': 225, 'pro_max': 450, 'pro-max': 450,
+  ultra: 850, free: 0, static: 0
+};
+
+function svcPlanUSD(plan) {
+  if (!plan) return null;
+  return RENDER_PLAN_USD[plan.toLowerCase()] ?? null;
+}
+
+function svcRenderType(type) {
+  const m = { web_service: 'Web Service', background_worker: 'Worker', cron_job: 'Cron', pserv: 'PostgreSQL', redis: 'Redis', static_site: 'Static' };
+  return m[type] || type || '—';
+}
+
+function svcRenderRenderData() {
+  const el = document.getElementById('svc-render-data');
+  const rs = svcData.renderServices || [];
+  const cfg = svcData.config;
+  const cotiz = parseFloat(cfg.cotizacionUSD) || 1200;
+
+  if (!cfg.renderApiKey) {
+    el.innerHTML = `<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--muted)">
+      <strong style="color:var(--text)">▲ Consumo Render (API)</strong> —
+      Ingresá tu API Key de Render en la config de arriba y hacé clic en "Sincronizar con Render" para ver el costo real de cada servicio.
+    </div>`;
+    return;
+  }
+
+  if (!rs.length) {
+    el.innerHTML = `<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--muted)">
+      <strong style="color:var(--text)">▲ Consumo Render (API)</strong> — Hacé clic en "Sincronizar con Render" para traer los servicios.
+    </div>`;
+    return;
+  }
+
+  const totalUSD = rs.reduce((s, x) => s + (parseFloat(x.planUSD) || 0), 0);
+  const totalARS = totalUSD * cotiz;
+  const mitadARS = totalARS / 2;
+
+  // Próximo ciclo: render cobra el 1 de cada mes o según la fecha de creación
+  const ahora = new Date();
+  const primerDelMesSig = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 1);
+  const diasHasta = Math.ceil((primerDelMesSig - ahora) / 86400000);
+
+  const rows = rs.map(s => {
+    const planUSD = parseFloat(s.planUSD);
+    const statusColor = s.status === 'live' ? 'var(--ok)' : s.status === 'suspended' ? 'var(--warn)' : 'var(--muted)';
+    return `<tr>
+      <td class="td-name" data-label="Servicio">${esc(s.name)}</td>
+      <td data-label="Tipo"><span class="badge b-indigo">${esc(svcRenderType(s.type))}</span></td>
+      <td data-label="Plan" style="font-family:monospace;font-size:12px">${esc(s.plan || '—')}</td>
+      <td data-label="Region" style="color:var(--muted);font-size:12px">${esc(s.region || '—')}</td>
+      <td class="td-r" data-label="USD/mes">
+        ${planUSD > 0 ? `<strong>USD ${planUSD.toFixed(2)}</strong>` : `<span style="color:var(--ok)">GRATIS</span>`}
+      </td>
+      <td class="td-r" data-label="ARS/mes" style="color:var(--muted)">
+        ${planUSD > 0 ? `$${Math.round(planUSD * cotiz).toLocaleString('es-AR')}` : '—'}
+      </td>
+      <td data-label="Estado"><span style="color:${statusColor}">${esc(s.status || '—')}</span></td>
+    </tr>`;
+  }).join('');
+
+  const syncTs = svcData.renderSyncAt ? `<span style="color:var(--muted);font-size:11px">Última sync: ${new Date(svcData.renderSyncAt).toLocaleString('es-AR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span>` : '';
+
+  el.innerHTML = `
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <div style="font-family:var(--ff-h);font-size:14px;font-weight:600">▲ Consumo Render (API)</div>
+        <span class="badge b-green">${rs.length} servicio${rs.length !== 1 ? 's' : ''}</span>
+        ${syncTs}
+        <div style="margin-left:auto;text-align:right">
+          <div style="font-size:11px;color:var(--muted)">Próximo cobro est. (~${diasHasta}d)</div>
+          <div style="font-size:18px;font-weight:700;color:var(--danger)">USD ${totalUSD.toFixed(2)}</div>
+          <div style="font-size:12px;color:var(--muted)">≈ $${Math.round(totalARS).toLocaleString('es-AR')} · <span style="color:var(--warn)">$${Math.round(mitadARS).toLocaleString('es-AR')} c/u</span></div>
+        </div>
+      </div>
+      <div class="table-wrap" style="margin:0">
+        <table>
+          <thead><tr><th>Servicio</th><th>Tipo</th><th>Plan</th><th>Región</th><th class="td-r">USD/mes</th><th class="td-r">ARS/mes</th><th>Estado</th></tr></thead>
+          <tbody>${rows}</tbody>
+          <tfoot><tr>
+            <td colspan="4" style="font-weight:600;color:var(--text)">Total mensual Render</td>
+            <td class="td-r" style="font-weight:700;color:var(--danger)">USD ${totalUSD.toFixed(2)}</td>
+            <td class="td-r" style="font-weight:600;color:var(--muted)">$${Math.round(totalARS).toLocaleString('es-AR')}</td>
+            <td></td>
+          </tr></tfoot>
+        </table>
+      </div>
+      <div style="margin-top:12px;padding:10px 12px;background:var(--surface);border-radius:7px;font-size:12px;color:var(--muted);border:1px solid var(--border)">
+        💡 Este costo ya está incluido en el cálculo de ganancia neta de arriba. Los precios se calculan según el plan detectado vía API.
+      </div>
+    </div>`;
+}
+
 function svcRender() {
   svcRenderStats();
+  svcRenderRenderData();
   svcRenderAlertas();
   svcRenderLista();
   svcRenderFacturasResumen();
@@ -2543,6 +2653,7 @@ function initServicios() {
   const cfg = svcData.config;
   document.getElementById('svc-cfg-ingresos').value = cfg.ingresosARS || '';
   document.getElementById('svc-cfg-usd').value = cfg.cotizacionUSD || 1200;
+  document.getElementById('svc-cfg-render-key').value = cfg.renderApiKey || '';
   svcRender();
 
   if (!svcInited) {
@@ -2551,6 +2662,8 @@ function initServicios() {
     document.getElementById('btn-svc-cfg-save').addEventListener('click', () => {
       svcData.config.ingresosARS = parseFloat(document.getElementById('svc-cfg-ingresos').value) || 0;
       svcData.config.cotizacionUSD = parseFloat(document.getElementById('svc-cfg-usd').value) || 1200;
+      const newKey = document.getElementById('svc-cfg-render-key').value.trim();
+      if (newKey) svcData.config.renderApiKey = newKey;
       svcSave();
       svcRender();
       toast('Config guardada');
@@ -2707,38 +2820,65 @@ async function svcSincronizarRender() {
   const btn = document.getElementById('btn-svc-sync');
   btn.disabled = true;
   btn.textContent = 'Sincronizando…';
-  let ok = 0, err = 0;
 
-  for (const svc of svcData.servicios) {
-    if (svc.proveedor !== 'Render' || !svc.apiKey) continue;
-    try {
-      const r = await fetch('https://api.render.com/v1/services?limit=20', {
-        headers: { Authorization: `Bearer ${svc.apiKey}`, Accept: 'application/json' }
-      });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const data = await r.json();
-      const services = Array.isArray(data) ? data.map(d => d.service || d) : (data.services || []);
-      const match = services.find(s => (s.name || '').toLowerCase() === svc.nombre.toLowerCase() || services.length === 1);
-      svc.renderStatus = {
-        ok: match ? (match.status === 'live' || match.suspended === false) : true,
-        status: match?.status || 'unknown',
-        fetchedAt: new Date().toISOString(),
-        services: services.map(s => ({ id: s.id, name: s.name, status: s.status, type: s.type }))
-      };
-      ok++;
-    } catch(e) {
-      svc.renderStatus = { ok: false, status: 'error: ' + e.message, fetchedAt: new Date().toISOString() };
-      err++;
-    }
+  const apiKey = svcData.config.renderApiKey || (svcData.servicios.find(s => s.proveedor === 'Render' && s.apiKey) || {}).apiKey || '';
+  if (!apiKey) {
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Sincronizar con Render`;
+    toast('Configurá el Render API Key primero', 'warn');
+    return;
   }
 
-  svcSave();
-  svcRender();
-  const ts = new Date().toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit' });
-  document.getElementById('svc-sync-ts').textContent = `Última sync: ${ts} · ${ok} OK${err ? ` · ${err} error${err>1?'s':''}` : ''}`;
+  try {
+    // Fetch todos los servicios de la cuenta
+    const r = await fetch('https://api.render.com/v1/services?limit=50', {
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' }
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    const rawServices = Array.isArray(data) ? data.map(d => d.service || d) : (data.services || []);
+
+    svcData.renderServices = rawServices.map(s => {
+      const det = s.serviceDetails || {};
+      const plan = (det.plan || '').toLowerCase() || (s.type === 'static_site' ? 'static' : '');
+      const planUSD = svcPlanUSD(plan);
+      return {
+        id: s.id,
+        name: s.name || '',
+        type: s.type || '',
+        plan: det.plan || (s.type === 'static_site' ? 'static' : ''),
+        planUSD: planUSD !== null ? planUSD : 0,
+        planUSDUnknown: planUSD === null,
+        status: s.suspended === 'suspended' ? 'suspended' : (s.status || 'live'),
+        region: det.region || '',
+        url: det.url || s.dashboardUrl || '',
+        createdAt: s.createdAt || ''
+      };
+    });
+
+    // También actualizar el status en servicios manuales que matcheen por nombre
+    for (const svc of svcData.servicios) {
+      if (svc.proveedor !== 'Render') continue;
+      const match = svcData.renderServices.find(rs => rs.name.toLowerCase() === svc.nombre.toLowerCase());
+      if (match) {
+        svc.renderStatus = { ok: match.status === 'live', status: match.status, fetchedAt: new Date().toISOString() };
+      }
+    }
+
+    svcData.renderSyncAt = new Date().toISOString();
+    svcSave();
+    svcRender();
+
+    const totalUSD = svcData.renderServices.reduce((s, x) => s + (x.planUSD || 0), 0);
+    const ts = new Date().toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit' });
+    document.getElementById('svc-sync-ts').textContent = `Última sync: ${ts} · ${rawServices.length} servicios · USD ${totalUSD.toFixed(2)}/mes`;
+    toast(`${rawServices.length} servicio${rawServices.length !== 1 ? 's' : ''} sincronizado${rawServices.length !== 1 ? 's' : ''} · USD ${totalUSD.toFixed(2)}/mes`);
+  } catch(e) {
+    toast(`Error Render API: ${e.message}`, 'error');
+  }
+
   btn.disabled = false;
   btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Sincronizar con Render`;
-  toast(ok > 0 ? `${ok} servicio${ok>1?'s':''} sincronizado${ok>1?'s':''}` : 'Sin servicios Render con API key configurada');
 }
 
 // BOOT
