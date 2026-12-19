@@ -784,13 +784,19 @@ textarea { resize: vertical; min-height: 80px; }
           </select>
         </div>
         <div class="form-group">
-          <label>Días a agregar <span style="color:var(--danger)">*</span></label>
-          <input id="pago-dias" type="number" min="1" placeholder="30">
+          <label>Días a agregar <span style="color:var(--danger)" id="pago-dias-req">*</span></label>
+          <input id="pago-dias" type="number" min="0" placeholder="30">
         </div>
         <div class="form-group">
           <label>Fecha del pago <span style="color:var(--danger)">*</span></label>
           <input id="pago-fecha" type="date">
           <div class="hint">Fecha en que el cliente pagó (puede ser anterior a hoy)</div>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;font-weight:400">
+            <input type="checkbox" id="pago-sin-dias" style="width:16px;height:16px;margin-top:1px;flex-shrink:0;accent-color:var(--warn)">
+            <span>Solo registrar el pago — días <strong>ya aplicados</strong> vía solicitud previa (no agregar días al vencimiento)</span>
+          </label>
         </div>
         <div class="form-group">
           <label>Concepto</label>
@@ -1910,6 +1916,10 @@ function openPagoModal(preset = {}) {
   document.getElementById('pago-obs').value = '';
   document.getElementById('pago-fecha').value = new Date().toISOString().slice(0, 10);
   document.getElementById('pago-err').hidden = true;
+  const sinDiasCb = document.getElementById('pago-sin-dias');
+  sinDiasCb.checked = false;
+  document.getElementById('pago-dias').disabled = false;
+  document.getElementById('pago-dias-req').hidden = false;
   document.getElementById('modal-pago-bg').hidden = false;
 }
 
@@ -1917,7 +1927,9 @@ function closePagoModal() { document.getElementById('modal-pago-bg').hidden = tr
 
 async function confirmPago() {
   const clienteId = document.getElementById('pago-cliente').value;
-  const dias = Number(document.getElementById('pago-dias').value);
+  const sinDias = document.getElementById('pago-sin-dias').checked;
+  const diasRaw = document.getElementById('pago-dias').value;
+  const dias = sinDias ? 0 : Number(diasRaw);
   const monto = document.getElementById('pago-monto').value;
   const moneda = document.getElementById('pago-moneda').value;
   const concepto = document.getElementById('pago-concepto').value;
@@ -1927,7 +1939,7 @@ async function confirmPago() {
   const errEl = document.getElementById('pago-err');
   errEl.hidden = true;
   if (!clienteId) { errEl.textContent = 'Seleccioná un cliente.'; errEl.hidden = false; return; }
-  if (!dias || dias < 1) { errEl.textContent = 'Ingresá la cantidad de días a agregar (mínimo 1).'; errEl.hidden = false; return; }
+  if (!sinDias && (!diasRaw || dias < 1)) { errEl.textContent = 'Ingresá la cantidad de días a agregar (mínimo 1), o marcá "Solo registrar el pago".'; errEl.hidden = false; return; }
   if (!fechaPago) { errEl.textContent = 'Ingresá la fecha del pago.'; errEl.hidden = false; return; }
   const motivo = `Pago ${concepto} — ${dias}d${monto ? ' — ' + fmtMoney(monto, moneda) : ''} (${fechaPago})`;
   const datos = { dias, monto: monto || null, moneda, concepto, fechaPago, comprobanteUrl: comprobanteUrl || null, observaciones: observaciones || null };
@@ -3094,6 +3106,14 @@ async function svcSincronizarRender() {
   document.getElementById('btn-cancel-pago').addEventListener('click', closePagoModal);
   document.getElementById('btn-ok-pago').addEventListener('click', confirmPago);
   document.getElementById('modal-pago-bg').addEventListener('click', e => { if (e.target.id === 'modal-pago-bg') closePagoModal(); });
+  document.getElementById('pago-sin-dias').addEventListener('change', e => {
+    const sinDias = e.target.checked;
+    const diasInput = document.getElementById('pago-dias');
+    const diasReq = document.getElementById('pago-dias-req');
+    diasInput.disabled = sinDias;
+    diasReq.hidden = sinDias;
+    if (sinDias) diasInput.value = '';
+  });
   document.getElementById('btn-cancel-edit-c').addEventListener('click', closeEditClienteModal);
   document.getElementById('btn-ok-edit-c').addEventListener('click', confirmEditCliente);
   document.getElementById('modal-edit-cliente-bg').addEventListener('click', e => { if (e.target.id === 'modal-edit-cliente-bg') closeEditClienteModal(); });
