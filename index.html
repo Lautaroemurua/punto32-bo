@@ -2724,13 +2724,33 @@ function svcRenderRenderData() {
   const totalARS = totalUSD * cotiz;
   const mitadARS = totalARS / 2;
 
-  // Próximo ciclo: render cobra el 1 de cada mes o según la fecha de creación
   const ahora = new Date();
   const primerDelMesSig = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 1);
   const diasHasta = Math.ceil((primerDelMesSig - ahora) / 86400000);
 
+  // Render "Unbilled Charges": planUSD * daysActive / daysInMonth
+  const startOfMonth = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+  const daysInMonth = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0).getDate();
+  const mesNombre = ahora.toLocaleDateString('es-AR', { month: 'long' });
+  const mesNombreSig = primerDelMesSig.toLocaleDateString('es-AR', { month: 'long' });
+  let totalAcumulado = 0;
+  for (const s of rs) {
+    const planUSD = parseFloat(s.planUSD) || 0;
+    if (!planUSD) continue;
+    const created = s.createdAt ? new Date(s.createdAt) : null;
+    const billingStart = (created && created > startOfMonth) ? created : startOfMonth;
+    const daysActive = Math.min((ahora - billingStart) / 86400000, daysInMonth);
+    totalAcumulado += (planUSD / daysInMonth) * daysActive;
+  }
+  const acumuladoARS = totalAcumulado * cotiz;
+  const mitadAcumuladoARS = acumuladoARS / 2;
+
   const rows = rs.map(s => {
-    const planUSD = parseFloat(s.planUSD);
+    const planUSD = parseFloat(s.planUSD) || 0;
+    const created = s.createdAt ? new Date(s.createdAt) : null;
+    const billingStart = (created && created > startOfMonth) ? created : startOfMonth;
+    const daysActive = Math.min((ahora - billingStart) / 86400000, daysInMonth);
+    const acruedUSD = planUSD > 0 ? (planUSD / daysInMonth) * daysActive : 0;
     const statusColor = s.status === 'live' ? 'var(--ok)' : s.status === 'suspended' ? 'var(--warn)' : 'var(--muted)';
     const cat = svcTipoCategoria(s.type);
     return `<tr>
@@ -2744,12 +2764,11 @@ function svcRenderRenderData() {
         </div>
       </td>
       <td data-label="Plan" style="font-family:monospace;font-size:12px">${esc(s.plan || '—')}</td>
-      <td data-label="Region" style="color:var(--muted);font-size:12px">${esc(s.region || '—')}</td>
-      <td class="td-r" data-label="USD/mes">
-        ${planUSD > 0 ? `<strong>USD ${planUSD.toFixed(2)}</strong>` : `<span style="color:var(--ok)">GRATIS</span>`}
+      <td class="td-r" data-label="Acumulado" style="color:var(--warn)">
+        ${planUSD > 0 ? `USD ${acruedUSD.toFixed(2)}` : '—'}
       </td>
-      <td class="td-r" data-label="ARS/mes" style="color:var(--muted)">
-        ${planUSD > 0 ? `$${Math.round(planUSD * cotiz).toLocaleString('es-AR')}` : '—'}
+      <td class="td-r" data-label="Proyección">
+        ${planUSD > 0 ? `<strong>USD ${planUSD.toFixed(2)}</strong>` : `<span style="color:var(--ok)">GRATIS</span>`}
       </td>
       <td data-label="Estado"><span style="color:${statusColor}">${esc(s.status || '—')}</span></td>
     </tr>`;
@@ -2763,20 +2782,27 @@ function svcRenderRenderData() {
         <div style="font-family:var(--ff-h);font-size:14px;font-weight:600">▲ Consumo Render (API)</div>
         <span class="badge b-green">${rs.length} servicio${rs.length !== 1 ? 's' : ''}</span>
         ${syncTs}
-        <div style="margin-left:auto;text-align:right">
-          <div style="font-size:11px;color:var(--muted)">Próximo cobro est. (~${diasHasta}d)</div>
-          <div style="font-size:18px;font-weight:700;color:var(--danger)">USD ${totalUSD.toFixed(2)}</div>
-          <div style="font-size:12px;color:var(--muted)">≈ $${Math.round(totalARS).toLocaleString('es-AR')} · <span style="color:var(--warn)">$${Math.round(mitadARS).toLocaleString('es-AR')} c/u</span></div>
+        <div style="margin-left:auto;text-align:right;display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end">
+          <div style="text-align:right">
+            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Acumulado ${mesNombre}</div>
+            <div style="font-size:17px;font-weight:700;color:var(--warn)">USD ${totalAcumulado.toFixed(2)}</div>
+            <div style="font-size:11px;color:var(--muted)">≈ $${Math.round(acumuladoARS).toLocaleString('es-AR')} · <span style="color:var(--warn)">$${Math.round(mitadAcumuladoARS).toLocaleString('es-AR')} c/u</span></div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Proyección ${mesNombre}</div>
+            <div style="font-size:17px;font-weight:700;color:var(--danger)">USD ${totalUSD.toFixed(2)}</div>
+            <div style="font-size:11px;color:var(--muted)">Próximo cobro: 1 ${mesNombreSig} (~${diasHasta}d) · <span style="color:var(--warn)">$${Math.round(mitadARS).toLocaleString('es-AR')} c/u</span></div>
+          </div>
         </div>
       </div>
       <div class="table-wrap" style="margin:0">
         <table>
-          <thead><tr><th>Servicio</th><th>Plan</th><th>Región</th><th class="td-r">USD/mes</th><th class="td-r">ARS/mes</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Servicio</th><th>Plan</th><th class="td-r">Acumulado</th><th class="td-r">Proyección</th><th>Estado</th></tr></thead>
           <tbody>${rows}</tbody>
           <tfoot><tr>
-            <td colspan="3" style="font-weight:600;color:var(--text)">Total mensual Render</td>
+            <td colspan="2" style="font-weight:600;color:var(--text)">Total</td>
+            <td class="td-r" style="font-weight:700;color:var(--warn)">USD ${totalAcumulado.toFixed(2)}</td>
             <td class="td-r" style="font-weight:700;color:var(--danger)">USD ${totalUSD.toFixed(2)}</td>
-            <td class="td-r" style="font-weight:600;color:var(--muted)">$${Math.round(totalARS).toLocaleString('es-AR')}</td>
             <td></td>
           </tr></tfoot>
         </table>
