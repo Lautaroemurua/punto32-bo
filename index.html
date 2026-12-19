@@ -736,6 +736,33 @@ textarea { resize: vertical; min-height: 80px; }
   </main>
 </div>
 
+<!-- MODAL EDITAR CLIENTE (nombre + plan) -->
+<div id="modal-edit-cliente-bg" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="modal" style="max-width:420px;width:100%">
+    <div class="modal-title">Editar cliente</div>
+    <div class="modal-sub" id="edit-c-sub"></div>
+    <div class="form-group">
+      <label>Nombre</label>
+      <input id="edit-c-nombre" type="text" placeholder="Nombre del cliente">
+    </div>
+    <div class="form-group">
+      <label>Tipo de plan</label>
+      <input id="edit-c-plan" type="text" placeholder="ej. mensual, trimestral, anual…" list="plan-options">
+      <datalist id="plan-options">
+        <option value="mensual">
+        <option value="trimestral">
+        <option value="semestral">
+        <option value="anual">
+      </datalist>
+    </div>
+    <div id="edit-c-err" class="err" hidden></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="btn-cancel-edit-c">Cancelar</button>
+      <button class="btn btn-primary" id="btn-ok-edit-c">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL SOLICITAR AJUSTE -->
 <div id="modal-bg" hidden>
   <div class="modal">
@@ -1164,6 +1191,12 @@ function renderClientes(list) {
       <td data-label="Estado"><span class="badge ${badgeCls}">${lbl}</span></td>
       <td data-label="Vencimiento" style="color:var(--muted);white-space:nowrap">${fmtDate(c.vencimiento)}</td>
       <td style="white-space:nowrap">
+        <button class="btn-icon btn-edit-c" title="Editar nombre y plan"
+          data-id="${c.id}" data-nombre="${esc(c.nombre || '')}" data-plan="${esc(c.plan || '')}" data-email="${esc(c.email)}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+          </svg>
+        </button>
         <button class="btn-icon btn-sol" title="Solicitar ajuste de días"
           data-id="${c.id}" data-nombre="${esc(c.nombre || c.email)}" data-email="${esc(c.email)}">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1186,6 +1219,7 @@ function renderClientes(list) {
       </td>
     </tr>`;
   }).join('');
+  tb.querySelectorAll('.btn-edit-c').forEach(b => b.addEventListener('click', () => openEditClienteModal(b.dataset)));
   tb.querySelectorAll('.btn-sol').forEach(b => b.addEventListener('click', () => openModal(b.dataset)));
   tb.querySelectorAll('.btn-fiscal').forEach(b => b.addEventListener('click', () => openFiscalModal(b.dataset)));
   tb.querySelectorAll('.btn-del').forEach(b => b.addEventListener('click', () => openDeleteModal(b.dataset)));
@@ -1208,6 +1242,42 @@ async function loadClientes() {
     clientes = d.clientes || [];
     renderStats(clientes); filterClientes(); renderAlertasClientes(clientes);
   } catch (e) { if (e.message !== 'unauth') st.innerHTML = `<div class="empty"><p style="color:var(--danger)">${esc(e.message)}</p></div>`; }
+}
+
+// MODAL EDITAR CLIENTE
+let editClienteId = null;
+function openEditClienteModal({ id, nombre, plan, email }) {
+  editClienteId = id;
+  document.getElementById('edit-c-sub').textContent = email;
+  document.getElementById('edit-c-nombre').value = nombre || '';
+  document.getElementById('edit-c-plan').value = plan || '';
+  document.getElementById('edit-c-err').hidden = true;
+  document.getElementById('modal-edit-cliente-bg').hidden = false;
+  document.getElementById('edit-c-nombre').focus();
+}
+function closeEditClienteModal() {
+  document.getElementById('modal-edit-cliente-bg').hidden = true;
+  editClienteId = null;
+}
+async function confirmEditCliente() {
+  const nombre = document.getElementById('edit-c-nombre').value.trim();
+  const plan   = document.getElementById('edit-c-plan').value.trim();
+  const errEl  = document.getElementById('edit-c-err');
+  errEl.hidden = true;
+  if (!nombre && !plan) { errEl.textContent = 'Completá al menos un campo.'; errEl.hidden = false; return; }
+  const btn = document.getElementById('btn-ok-edit-c');
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    await api(`/clientes/${editClienteId}/info`, {
+      method: 'PATCH',
+      body: JSON.stringify({ nombre: nombre || undefined, plan: plan || undefined })
+    });
+    closeEditClienteModal();
+    toast('Cliente actualizado');
+    loadClientes();
+  } catch(e) {
+    if (e.message !== 'unauth') { errEl.textContent = e.message; errEl.hidden = false; }
+  } finally { btn.disabled = false; btn.textContent = 'Guardar'; }
 }
 
 // MODAL
@@ -2927,6 +2997,9 @@ async function svcSincronizarRender() {
   document.getElementById('btn-cancel-pago').addEventListener('click', closePagoModal);
   document.getElementById('btn-ok-pago').addEventListener('click', confirmPago);
   document.getElementById('modal-pago-bg').addEventListener('click', e => { if (e.target.id === 'modal-pago-bg') closePagoModal(); });
+  document.getElementById('btn-cancel-edit-c').addEventListener('click', closeEditClienteModal);
+  document.getElementById('btn-ok-edit-c').addEventListener('click', confirmEditCliente);
+  document.getElementById('modal-edit-cliente-bg').addEventListener('click', e => { if (e.target.id === 'modal-edit-cliente-bg') closeEditClienteModal(); });
   document.getElementById('btn-cancel-m').addEventListener('click', closeModal);
   document.getElementById('btn-ok-m').addEventListener('click', confirmModal);
   document.getElementById('modal-bg').addEventListener('click', e => { if (e.target.id === 'modal-bg') closeModal(); });
@@ -2938,6 +3011,7 @@ async function svcSincronizarRender() {
   document.getElementById('modal-fiscal-bg').addEventListener('click', e => { if (e.target.id === 'modal-fiscal-bg') closeFiscalModal(); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (!document.getElementById('modal-edit-cliente-bg').hidden) closeEditClienteModal();
     if (!document.getElementById('modal-bg').hidden) closeModal();
     if (!document.getElementById('modal-delete-bg').hidden) closeDeleteModal();
     if (!document.getElementById('modal-fiscal-bg').hidden) closeFiscalModal();
