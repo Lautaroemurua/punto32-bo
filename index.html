@@ -2690,14 +2690,36 @@ function svcRenderLista() {
 }
 
 const RENDER_PLAN_USD = {
+  // Web services
   starter: 7, standard: 25, plus: 85, pro: 175,
   'pro_plus': 225, 'pro-plus': 225, 'pro_max': 450, 'pro-max': 450,
-  ultra: 850, free: 0, static: 0
+  ultra: 850,
+  // PostgreSQL / Redis (nombre base)
+  free: 0, static: 0, basic: 7,
+  // Variantes con sufijo de tamaño (eg. basic_256mb, standard_1gb, pro_4gb)
+  'basic_256mb': 7, 'standard_1gb': 20, 'pro_4gb': 85, 'ultra_16gb': 280,
+  'starter_1gb': 10, 'standard_4gb': 25, 'pro_8gb': 50,
+  // Redis
+  'starter': 10,  // Redis starter differs from web starter — resolved by context below
 };
 
-function svcPlanUSD(plan) {
+function svcPlanUSD(plan, type) {
   if (!plan) return null;
-  return RENDER_PLAN_USD[plan.toLowerCase()] ?? null;
+  const p = plan.toLowerCase().replace(/[-\s]/g, '_');
+  // Exact match first
+  if (RENDER_PLAN_USD[p] !== undefined) return RENDER_PLAN_USD[p];
+  // Prefix match: basic_256mb → basic, standard_1gb → standard, etc.
+  for (const [key, val] of Object.entries(RENDER_PLAN_USD)) {
+    if (p.startsWith(key + '_') || key.startsWith(p + '_')) return val;
+  }
+  // For Redis (type='redis'): starter=$10, standard=$25
+  if (type === 'redis') {
+    if (p.includes('starter')) return 10;
+    if (p.includes('standard')) return 25;
+    if (p.includes('plus')) return 50;
+    if (p.includes('pro')) return 100;
+  }
+  return null;
 }
 
 function svcRenderType(type) {
@@ -2775,12 +2797,14 @@ function svcRenderRenderData() {
           </div>
         </div>
       </td>
-      <td data-label="Plan" style="font-family:monospace;font-size:12px">${esc(s.plan || '—')}</td>
+      <td data-label="Plan" style="font-family:monospace;font-size:12px">
+        ${esc(s.plan || '—')}${s.planUSDUnknown ? ' <span title="Plan no reconocido — precio desconocido" style="color:var(--warn)">⚠</span>' : ''}
+      </td>
       <td class="td-r" data-label="Acumulado" style="color:var(--warn)">
-        ${planUSD > 0 ? `USD ${acruedUSD.toFixed(2)}` : '—'}
+        ${planUSD > 0 ? `USD ${acruedUSD.toFixed(2)}` : (s.planUSDUnknown ? '<span style="color:var(--warn);font-size:11px">?</span>' : '—')}
       </td>
       <td class="td-r" data-label="Proyección">
-        ${planUSD > 0 ? `<strong>USD ${planUSD.toFixed(2)}</strong>` : `<span style="color:var(--ok)">GRATIS</span>`}
+        ${planUSD > 0 ? `<strong>USD ${planUSD.toFixed(2)}</strong>` : (s.planUSDUnknown ? '<span style="color:var(--warn);font-size:11px">? USD</span>' : '<span style="color:var(--ok)">GRATIS</span>')}
       </td>
       <td data-label="Estado"><span style="color:${statusColor}">${esc(s.status || '—')}</span></td>
     </tr>`;
@@ -3038,7 +3062,7 @@ async function svcSincronizarRender() {
     svcData.renderServices = rawServices.map(s => {
       const det = s.serviceDetails || {};
       const plan = (det.plan || '').toLowerCase() || (s.type === 'static_site' ? 'static' : '');
-      const planUSD = svcPlanUSD(plan);
+      const planUSD = svcPlanUSD(plan, s.type);
       return {
         id: s.id,
         name: s.name || '',
