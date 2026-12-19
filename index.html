@@ -214,6 +214,27 @@ textarea { resize: vertical; min-height: 80px; }
 #toast.ok  { border-color: rgba(16,185,129,.4); color: #34d399; }
 #toast.bad { border-color: rgba(239,68,68,.4);  color: #f87171; }
 
+/* ── SERVICIOS EXTERNOS ─────────────────────────── */
+.svc-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 10px; }
+.svc-header { display: flex; align-items: center; gap: 12px; }
+.svc-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; background: rgba(99,102,241,.12); }
+.svc-info { flex: 1; min-width: 0; }
+.svc-name { font-weight: 600; font-size: 14px; }
+.svc-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.svc-actions { display: flex; gap: 6px; align-items: center; }
+.svc-facturas { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.svc-fact-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.svc-fact-row:last-child { border-bottom: none; }
+.split-bar { display: flex; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; align-items: center; flex-wrap: wrap; }
+.split-person { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 100px; }
+.split-person .amount { font-family: var(--ff-h); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.split-person .name { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-top: 2px; }
+.split-div { width: 1px; background: var(--border); align-self: stretch; }
+.config-strip { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.config-strip .form-group { margin: 0; flex: 1; min-width: 140px; }
+.config-strip label { font-size: 10px; }
+.config-strip input { padding: 7px 10px; font-size: 13px; }
+
 /* ── RESPONSIVE ─────────────────────────────────── */
 @media (max-width: 600px) {
   body { font-size: 13px; }
@@ -387,6 +408,10 @@ textarea { resize: vertical; min-height: 80px; }
         <span class="tab-badge" id="badge-cont" hidden>0</span>
       </button>
       <button class="tab-btn" data-tab="uso" role="tab">Uso</button>
+      <button class="tab-btn" data-tab="servicios" role="tab">
+        Servicios
+        <span class="tab-badge" id="badge-svc" hidden>0</span>
+      </button>
     </div>
 
     <!-- CLIENTES -->
@@ -621,6 +646,66 @@ textarea { resize: vertical; min-height: 80px; }
       </div>
     </div>
 
+    <!-- SERVICIOS EXTERNOS -->
+    <div id="tab-servicios" hidden>
+      <!-- Config strip -->
+      <div class="config-strip">
+        <div class="form-group">
+          <label>Ingresos brutos mensuales (ARS)</label>
+          <input id="svc-cfg-ingresos" type="number" min="0" step="1000" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Cotización USD → ARS</label>
+          <input id="svc-cfg-usd" type="number" min="1" step="10" placeholder="1200">
+        </div>
+        <button class="btn btn-outline btn-sm" id="btn-svc-cfg-save" style="align-self:flex-end;white-space:nowrap">Guardar config</button>
+      </div>
+
+      <!-- Stats -->
+      <div class="stat-row" id="svc-stats"></div>
+
+      <!-- Split 50/50 -->
+      <div class="split-bar" id="svc-split">
+        <div class="split-person">
+          <div class="amount" id="svc-split-lautaro" style="color:var(--accent)">$0</div>
+          <div class="name">Lautaro</div>
+        </div>
+        <div class="split-div"></div>
+        <div class="split-person">
+          <div class="amount" id="svc-split-leandro" style="color:var(--ok)">$0</div>
+          <div class="name">Leandro</div>
+        </div>
+        <div style="flex:1;min-width:140px;text-align:center">
+          <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em">División</div>
+          <div style="font-size:13px;font-weight:600;margin-top:4px">50 / 50</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px" id="svc-split-base"></div>
+        </div>
+      </div>
+
+      <!-- Alertas vencimiento -->
+      <div id="svc-alertas" style="margin-bottom:16px"></div>
+
+      <!-- Toolbar -->
+      <div class="toolbar">
+        <button class="btn btn-primary btn-sm" id="btn-svc-add">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Agregar servicio
+        </button>
+        <button class="btn btn-outline btn-sm" id="btn-svc-sync">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Sincronizar con Render
+        </button>
+        <div style="flex:1"></div>
+        <div style="font-size:12px;color:var(--muted)" id="svc-sync-ts"></div>
+      </div>
+
+      <!-- Lista de servicios -->
+      <div id="svc-list"></div>
+
+      <!-- Resumen facturas globales -->
+      <div id="svc-facturas-resumen" style="margin-top:24px"></div>
+    </div>
+
     <!-- SOLICITUDES FISCALES -->
     <div id="tab-fiscales" hidden>
       <div class="toolbar" style="margin-bottom:20px">
@@ -741,6 +826,72 @@ textarea { resize: vertical; min-height: 80px; }
     <div class="modal-actions">
       <button class="btn btn-outline" id="btn-cancel-del">Cancelar</button>
       <button class="btn btn-danger" id="btn-ok-del">Solicitar eliminación</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SERVICIO EXTERNO -->
+<div id="modal-svc-bg" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="modal" style="max-width:520px;width:100%">
+    <div class="modal-title" id="svc-modal-title">Agregar servicio externo</div>
+    <div class="modal-sub">Los datos se guardan localmente en este navegador.</div>
+    <div class="modal-scroll">
+      <input type="hidden" id="svc-edit-id">
+      <div class="grid-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+        <div class="form-group"><label>Nombre del servicio *</label><input id="svc-nombre" placeholder="Backend API, DB, CDN…"></div>
+        <div class="form-group">
+          <label>Proveedor *</label>
+          <select id="svc-proveedor" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:9px 12px;font-size:14px;font-family:var(--ff-b)">
+            <option value="Render">Render</option>
+            <option value="AWS">AWS</option>
+            <option value="Vercel">Vercel</option>
+            <option value="Cloudflare">Cloudflare</option>
+            <option value="Stripe">Stripe</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Plan / Tier</label><input id="svc-plan" placeholder="Starter, Pro, Hobby…"></div>
+        <div class="form-group"><label>Costo mensual (USD) *</label><input id="svc-costo" type="number" min="0" step="0.01" placeholder="25.00"></div>
+        <div class="form-group"><label>Próxima renovación</label><input id="svc-renovacion" type="date"></div>
+        <div class="form-group">
+          <label>Estado</label>
+          <select id="svc-estado" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:9px 12px;font-size:14px;font-family:var(--ff-b)">
+            <option value="activo">Activo</option>
+            <option value="suspendido">Suspendido</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1"><label>API Key (Render) — para consultar estado</label><input id="svc-apikey" type="password" placeholder="rnd_…" autocomplete="off"></div>
+        <div class="form-group" style="grid-column:1/-1"><label>Notas</label><textarea id="svc-notas" style="min-height:55px" placeholder="Detalles adicionales…"></textarea></div>
+      </div>
+    </div>
+    <div id="svc-modal-err" class="err" hidden></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="btn-svc-cancel">Cancelar</button>
+      <button class="btn btn-primary" id="btn-svc-ok">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL FACTURA DE SERVICIO -->
+<div id="modal-fact-bg" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="modal" style="max-width:460px;width:100%">
+    <div class="modal-title">Registrar factura de proveedor</div>
+    <div class="modal-sub" id="fact-modal-sub"></div>
+    <input type="hidden" id="fact-svc-id">
+    <input type="hidden" id="fact-edit-id">
+    <div class="grid-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+      <div class="form-group"><label>Período (mes)</label><input id="fact-periodo" type="month"></div>
+      <div class="form-group"><label>Monto (USD) *</label><input id="fact-usd" type="number" min="0" step="0.01" placeholder="25.00"></div>
+      <div class="form-group"><label>Monto (ARS)</label><input id="fact-ars" type="number" min="0" step="100" placeholder="Calculado automáticamente"></div>
+      <div class="form-group"><label>Fecha de pago</label><input id="fact-fecha" type="date"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Link factura / comprobante (Drive)</label><input id="fact-link" type="url" placeholder="https://drive.google.com/…"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Notas</label><textarea id="fact-notas" style="min-height:50px" placeholder="N° de factura, período facturado…"></textarea></div>
+    </div>
+    <div id="fact-modal-err" class="err" hidden></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="btn-fact-cancel">Cancelar</button>
+      <button class="btn btn-primary" id="btn-fact-ok">Guardar factura</button>
     </div>
   </div>
 </div>
@@ -909,7 +1060,7 @@ async function verifyToken(token) {
 // TABS
 function switchTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ['clientes','solicitudes','auditoria','fiscales','acciones','contabilidad','uso'].forEach(t => document.getElementById(`tab-${t}`).hidden = t !== tab);
+  ['clientes','solicitudes','auditoria','fiscales','acciones','contabilidad','uso','servicios'].forEach(t => document.getElementById(`tab-${t}`).hidden = t !== tab);
   if (tab === 'clientes')       loadClientes();
   if (tab === 'solicitudes')    loadSolicitudes(true);
   if (tab === 'auditoria')      loadLog();
@@ -917,6 +1068,7 @@ function switchTab(tab) {
   if (tab === 'acciones')       loadAcciones(true);
   if (tab === 'contabilidad')   loadContabilidad(true);
   if (tab === 'uso')            loadUso();
+  if (tab === 'servicios')      initServicios();
 }
 
 // UTILS
@@ -2145,6 +2297,450 @@ async function loadUso() {
   renderUsoHistorico();
 }
 
+// ══════════════════════════════════════════════════════
+// SERVICIOS EXTERNOS
+// ══════════════════════════════════════════════════════
+const SVC_KEY = 'bo_svc_v1';
+let svcData = null;
+let svcModalEditId = null;
+let svcFactSvcId = null;
+let svcFactEditId = null;
+let svcInited = false;
+
+function svcLoad() {
+  try { svcData = JSON.parse(localStorage.getItem(SVC_KEY) || 'null'); } catch(e) { svcData = null; }
+  if (!svcData) svcData = { config: { ingresosARS: 0, cotizacionUSD: 1200 }, servicios: [] };
+}
+
+function svcSave() {
+  localStorage.setItem(SVC_KEY, JSON.stringify(svcData));
+}
+
+function svcUuid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function svcFmt(usd, cotiz) {
+  const ars = usd * cotiz;
+  return `USD ${usd.toFixed(2)} ≈ $${Math.round(ars).toLocaleString('es-AR')}`;
+}
+
+function svcMesActual() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;
+}
+
+function svcNombreMes(ym) {
+  if (!ym) return '';
+  const [y, m] = ym.split('-');
+  return new Date(Number(y), Number(m)-1, 1).toLocaleDateString('es-AR', { month:'long', year:'numeric' });
+}
+
+function svcProveedorIcon(p) {
+  const m = { Render:'▲', AWS:'☁', Vercel:'▲', Cloudflare:'🌐', Stripe:'💳', Otro:'🔧' };
+  return m[p] || '🔧';
+}
+
+function svcEstadoBadge(estado) {
+  if (estado === 'activo')     return '<span class="badge b-green">Activo</span>';
+  if (estado === 'suspendido') return '<span class="badge b-yellow">Suspendido</span>';
+  if (estado === 'cancelado')  return '<span class="badge b-red">Cancelado</span>';
+  return '<span class="badge b-gray">—</span>';
+}
+
+function svcRenovacionBadge(fecha) {
+  if (!fecha) return '<span style="color:var(--muted)">—</span>';
+  const diff = Math.ceil((new Date(fecha) - Date.now()) / 86400000);
+  if (diff < 0)  return `<span class="badge b-red">Vencido</span>`;
+  if (diff <= 7) return `<span class="badge b-red">${diff}d</span>`;
+  if (diff <= 30) return `<span class="badge b-yellow">${diff}d</span>`;
+  return `<span style="color:var(--muted);font-size:12px">${new Date(fecha).toLocaleDateString('es-AR')}</span>`;
+}
+
+function svcRenderStats() {
+  const cfg = svcData.config;
+  const svcs = svcData.servicios.filter(s => s.estado === 'activo');
+  const costoUSD = svcs.reduce((s, x) => s + (parseFloat(x.costoMensualUSD) || 0), 0);
+  const cotiz = parseFloat(cfg.cotizacionUSD) || 1200;
+  const costoARS = costoUSD * cotiz;
+  const ingresos = parseFloat(cfg.ingresosARS) || 0;
+  const ganancia = ingresos - costoARS;
+  const mitad = ganancia / 2;
+
+  document.getElementById('svc-stats').innerHTML = `
+    <div class="stat-tile"><div class="num" style="color:var(--danger)">USD ${costoUSD.toFixed(2)}</div><div class="lbl">Costo providers/mes</div></div>
+    <div class="stat-tile"><div class="num" style="color:var(--warn)">$${Math.round(costoARS).toLocaleString('es-AR')}</div><div class="lbl">En ARS (cotiz. ${cotiz})</div></div>
+    <div class="stat-tile"><div class="num">$${Math.round(ingresos).toLocaleString('es-AR')}</div><div class="lbl">Ingresos brutos</div></div>
+    <div class="stat-tile"><div class="num" style="color:${ganancia >= 0 ? 'var(--ok)' : 'var(--danger)'}">$${Math.round(ganancia).toLocaleString('es-AR')}</div><div class="lbl">Ganancia neta</div></div>
+  `;
+
+  document.getElementById('svc-split-lautaro').textContent = `$${Math.round(mitad).toLocaleString('es-AR')}`;
+  document.getElementById('svc-split-leandro').textContent = `$${Math.round(mitad).toLocaleString('es-AR')}`;
+  document.getElementById('svc-split-base').textContent = `Neto $${Math.round(ganancia).toLocaleString('es-AR')} ÷ 2`;
+
+  // Badge alerta
+  const porVencer = svcData.servicios.filter(s => {
+    if (!s.fechaRenovacion || s.estado !== 'activo') return false;
+    const diff = Math.ceil((new Date(s.fechaRenovacion) - Date.now()) / 86400000);
+    return diff >= 0 && diff <= 30;
+  }).length;
+  const badge = document.getElementById('badge-svc');
+  badge.textContent = porVencer;
+  badge.hidden = porVencer === 0;
+}
+
+function svcRenderAlertas() {
+  const ahora = Date.now();
+  const alertas = svcData.servicios.filter(s => {
+    if (!s.fechaRenovacion || s.estado !== 'activo') return false;
+    const diff = Math.ceil((new Date(s.fechaRenovacion) - ahora) / 86400000);
+    return diff >= 0 && diff <= 30;
+  }).sort((a, b) => new Date(a.fechaRenovacion) - new Date(b.fechaRenovacion));
+
+  const el = document.getElementById('svc-alertas');
+  if (!alertas.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="alert-list">${alertas.map(s => {
+    const diff = Math.ceil((new Date(s.fechaRenovacion) - ahora) / 86400000);
+    const cls = diff <= 7 ? 'danger' : 'warn';
+    return `<div class="alert-card ${cls}">
+      <span class="alert-icon">${diff <= 7 ? '🔴' : '🟡'}</span>
+      <div class="alert-body">
+        <div class="alert-title">${esc(s.nombre)} renueva en ${diff} día${diff !== 1 ? 's' : ''}</div>
+        <div class="alert-sub">${esc(s.proveedor)} · ${s.plan ? esc(s.plan) + ' · ' : ''}${new Date(s.fechaRenovacion).toLocaleDateString('es-AR')} · USD ${parseFloat(s.costoMensualUSD || 0).toFixed(2)}/mes</div>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function svcRenderFacturasResumen() {
+  const cfg = svcData.config;
+  const cotiz = parseFloat(cfg.cotizacionUSD) || 1200;
+  const mesActual = svcMesActual();
+  const todasFacturas = [];
+  svcData.servicios.forEach(s => {
+    (s.facturas || []).forEach(f => {
+      todasFacturas.push({ ...f, svcNombre: s.nombre, svcProveedor: s.proveedor });
+    });
+  });
+
+  if (!todasFacturas.length) {
+    document.getElementById('svc-facturas-resumen').innerHTML = '';
+    return;
+  }
+
+  // Agrupar por mes
+  const porMes = {};
+  todasFacturas.forEach(f => {
+    const mes = f.periodo || f.fecha?.slice(0,7) || 'sin-mes';
+    if (!porMes[mes]) porMes[mes] = [];
+    porMes[mes].push(f);
+  });
+
+  const meses = Object.keys(porMes).sort().reverse();
+  const html = meses.map(mes => {
+    const facts = porMes[mes];
+    const totalUSD = facts.reduce((s, f) => s + (parseFloat(f.montoUSD) || 0), 0);
+    const totalARS = facts.reduce((s, f) => s + (parseFloat(f.montoARS) || totalUSD * cotiz), 0);
+    const isCurrent = mes === mesActual;
+    return `
+      <div style="margin-bottom:14px">
+        <div class="section-title" style="margin-bottom:8px">
+          ${isCurrent ? '📅 ' : ''}${svcNombreMes(mes)}
+          ${isCurrent ? '<span class="badge b-indigo">Mes actual</span>' : ''}
+          <span style="margin-left:auto;font-size:12px;color:var(--muted)">USD ${totalUSD.toFixed(2)} ≈ $${Math.round(totalARS).toLocaleString('es-AR')}</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Servicio</th><th>Proveedor</th><th class="td-r">USD</th><th class="td-r">ARS</th><th>Comprobante</th><th></th></tr></thead>
+            <tbody>
+              ${facts.map(f => `
+                <tr>
+                  <td class="td-name" data-label="Servicio">${esc(f.svcNombre)}</td>
+                  <td data-label="Proveedor"><span class="badge b-indigo">${esc(f.svcProveedor)}</span></td>
+                  <td class="td-r" data-label="USD">$${parseFloat(f.montoUSD||0).toFixed(2)}</td>
+                  <td class="td-r" data-label="ARS">$${Math.round(parseFloat(f.montoARS||0)||((f.montoUSD||0)*cotiz)).toLocaleString('es-AR')}</td>
+                  <td data-label="Comprobante">${f.linkFactura ? `<a class="comprobante-link" href="${esc(f.linkFactura)}" target="_blank">📎 Ver</a>` : '<span style="color:var(--muted)">—</span>'}</td>
+                  <td><button class="btn-icon btn-del" title="Eliminar" onclick="svcDeleteFactura('${esc(f.svcId)}','${esc(f.id)}')">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  </button></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('svc-facturas-resumen').innerHTML = `
+    <div class="section-title">Historial de facturas</div>
+    ${html}
+  `;
+}
+
+function svcRenderLista() {
+  const el = document.getElementById('svc-list');
+  if (!svcData.servicios.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">🔧</div><div>No hay servicios externos cargados.<br><small>Hacé clic en "Agregar servicio" para comenzar.</small></div></div>`;
+    return;
+  }
+  el.innerHTML = svcData.servicios.map(s => {
+    const facturasCount = (s.facturas || []).length;
+    const ultimaFactura = (s.facturas || []).slice().sort((a,b) => (b.periodo||'') > (a.periodo||'') ? 1 : -1)[0];
+    return `
+    <div class="svc-card" id="svc-card-${s.id}">
+      <div class="svc-header">
+        <div class="svc-icon">${svcProveedorIcon(s.proveedor)}</div>
+        <div class="svc-info">
+          <div class="svc-name">${esc(s.nombre)} ${svcEstadoBadge(s.estado)}</div>
+          <div class="svc-meta">${esc(s.proveedor)}${s.plan ? ' · ' + esc(s.plan) : ''} · USD ${parseFloat(s.costoMensualUSD||0).toFixed(2)}/mes
+            ${s.renderStatus ? ` · <span style="color:${s.renderStatus.ok?'var(--ok)':'var(--danger)'}">${s.renderStatus.ok?'✓ online':'✗ offline'}</span>` : ''}
+          </div>
+        </div>
+        <div class="svc-actions">
+          <div style="text-align:right;margin-right:8px">
+            <div style="font-size:12px;color:var(--muted)">Renovación</div>
+            <div style="font-size:13px;margin-top:2px">${svcRenovacionBadge(s.fechaRenovacion)}</div>
+          </div>
+          <button class="btn-icon" title="Agregar factura" onclick="svcAbrirModalFactura('${s.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+          </button>
+          <button class="btn-icon" title="Editar" onclick="svcAbrirModal('${s.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="btn-icon btn-del" title="Eliminar" onclick="svcEliminar('${s.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+          </button>
+        </div>
+      </div>
+      ${facturasCount > 0 ? `
+      <div class="svc-facturas">
+        <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">
+          ${facturasCount} factura${facturasCount !== 1 ? 's' : ''}
+          ${ultimaFactura ? `· Última: ${svcNombreMes(ultimaFactura.periodo)}` : ''}
+        </div>
+        ${(s.facturas || []).slice().sort((a,b) => (b.periodo||'') > (a.periodo||'') ? 1 : -1).slice(0,3).map(f => `
+          <div class="svc-fact-row">
+            <span style="color:var(--muted);min-width:90px">${svcNombreMes(f.periodo) || fmtDate(f.fecha)}</span>
+            <span style="font-weight:600">USD ${parseFloat(f.montoUSD||0).toFixed(2)}</span>
+            ${f.montoARS ? `<span style="color:var(--muted)">≈ $${Math.round(f.montoARS).toLocaleString('es-AR')}</span>` : ''}
+            ${f.linkFactura ? `<a class="comprobante-link" href="${esc(f.linkFactura)}" target="_blank" style="margin-left:auto">📎 Ver</a>` : '<span style="margin-left:auto;color:var(--muted);font-size:11px">sin comprobante</span>'}
+          </div>`).join('')}
+        ${facturasCount > 3 ? `<div style="font-size:12px;color:var(--muted);padding-top:4px">+ ${facturasCount - 3} más — ver en historial abajo</div>` : ''}
+      </div>` : ''}
+      ${s.notas ? `<div style="margin-top:10px;font-size:12px;color:var(--muted);background:var(--card);padding:8px 10px;border-radius:6px">${esc(s.notas)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function svcRender() {
+  svcRenderStats();
+  svcRenderAlertas();
+  svcRenderLista();
+  svcRenderFacturasResumen();
+}
+
+function initServicios() {
+  svcLoad();
+  const cfg = svcData.config;
+  document.getElementById('svc-cfg-ingresos').value = cfg.ingresosARS || '';
+  document.getElementById('svc-cfg-usd').value = cfg.cotizacionUSD || 1200;
+  svcRender();
+
+  if (!svcInited) {
+    svcInited = true;
+
+    document.getElementById('btn-svc-cfg-save').addEventListener('click', () => {
+      svcData.config.ingresosARS = parseFloat(document.getElementById('svc-cfg-ingresos').value) || 0;
+      svcData.config.cotizacionUSD = parseFloat(document.getElementById('svc-cfg-usd').value) || 1200;
+      svcSave();
+      svcRender();
+      toast('Config guardada');
+    });
+
+    document.getElementById('btn-svc-add').addEventListener('click', () => svcAbrirModal(null));
+    document.getElementById('btn-svc-sync').addEventListener('click', svcSincronizarRender);
+    document.getElementById('btn-svc-cancel').addEventListener('click', svcCerrarModal);
+    document.getElementById('btn-svc-ok').addEventListener('click', svcGuardar);
+    document.getElementById('btn-fact-cancel').addEventListener('click', svcCerrarModalFactura);
+    document.getElementById('btn-fact-ok').addEventListener('click', svcGuardarFactura);
+
+    // Auto-calcular ARS al escribir USD
+    document.getElementById('fact-usd').addEventListener('input', () => {
+      const usd = parseFloat(document.getElementById('fact-usd').value) || 0;
+      const cotiz = parseFloat(svcData.config.cotizacionUSD) || 1200;
+      if (usd > 0) document.getElementById('fact-ars').value = Math.round(usd * cotiz);
+    });
+  }
+}
+
+function svcAbrirModal(id) {
+  svcModalEditId = id;
+  const s = id ? svcData.servicios.find(x => x.id === id) : null;
+  document.getElementById('svc-modal-title').textContent = s ? 'Editar servicio' : 'Agregar servicio externo';
+  document.getElementById('svc-edit-id').value = id || '';
+  document.getElementById('svc-nombre').value = s?.nombre || '';
+  document.getElementById('svc-proveedor').value = s?.proveedor || 'Render';
+  document.getElementById('svc-plan').value = s?.plan || '';
+  document.getElementById('svc-costo').value = s?.costoMensualUSD || '';
+  document.getElementById('svc-renovacion').value = s?.fechaRenovacion || '';
+  document.getElementById('svc-estado').value = s?.estado || 'activo';
+  document.getElementById('svc-apikey').value = s?.apiKey || '';
+  document.getElementById('svc-notas').value = s?.notas || '';
+  document.getElementById('svc-modal-err').hidden = true;
+  document.getElementById('modal-svc-bg').hidden = false;
+}
+
+function svcCerrarModal() {
+  document.getElementById('modal-svc-bg').hidden = true;
+}
+
+function svcGuardar() {
+  const nombre = document.getElementById('svc-nombre').value.trim();
+  const costo = parseFloat(document.getElementById('svc-costo').value);
+  const err = document.getElementById('svc-modal-err');
+  if (!nombre) { err.textContent = 'El nombre es obligatorio.'; err.hidden = false; return; }
+  if (isNaN(costo) || costo < 0) { err.textContent = 'Ingresá un costo válido.'; err.hidden = false; return; }
+
+  const id = svcModalEditId || svcUuid();
+  const existing = svcData.servicios.find(s => s.id === id);
+  const updated = {
+    id,
+    nombre,
+    proveedor: document.getElementById('svc-proveedor').value,
+    plan: document.getElementById('svc-plan').value.trim(),
+    costoMensualUSD: costo,
+    fechaRenovacion: document.getElementById('svc-renovacion').value || null,
+    estado: document.getElementById('svc-estado').value,
+    apiKey: document.getElementById('svc-apikey').value.trim(),
+    notas: document.getElementById('svc-notas').value.trim(),
+    facturas: existing?.facturas || [],
+    renderStatus: existing?.renderStatus || null,
+  };
+
+  if (svcModalEditId) {
+    const idx = svcData.servicios.findIndex(s => s.id === svcModalEditId);
+    if (idx >= 0) svcData.servicios[idx] = updated;
+  } else {
+    svcData.servicios.push(updated);
+  }
+
+  svcSave();
+  svcCerrarModal();
+  svcRender();
+  toast(svcModalEditId ? 'Servicio actualizado' : 'Servicio agregado');
+}
+
+function svcEliminar(id) {
+  const s = svcData.servicios.find(x => x.id === id);
+  if (!s) return;
+  if (!confirm(`¿Eliminar "${s.nombre}"? Se borrarán también sus facturas.`)) return;
+  svcData.servicios = svcData.servicios.filter(x => x.id !== id);
+  svcSave();
+  svcRender();
+  toast('Servicio eliminado');
+}
+
+function svcAbrirModalFactura(svcId) {
+  svcFactSvcId = svcId;
+  svcFactEditId = null;
+  const s = svcData.servicios.find(x => x.id === svcId);
+  document.getElementById('fact-modal-sub').textContent = s ? `Para: ${s.nombre}` : '';
+  document.getElementById('fact-svc-id').value = svcId;
+  document.getElementById('fact-edit-id').value = '';
+  document.getElementById('fact-periodo').value = svcMesActual();
+  document.getElementById('fact-usd').value = s?.costoMensualUSD || '';
+  document.getElementById('fact-ars').value = s?.costoMensualUSD ? Math.round(parseFloat(s.costoMensualUSD) * (parseFloat(svcData.config.cotizacionUSD)||1200)) : '';
+  document.getElementById('fact-fecha').value = new Date().toISOString().slice(0,10);
+  document.getElementById('fact-link').value = '';
+  document.getElementById('fact-notas').value = '';
+  document.getElementById('fact-modal-err').hidden = true;
+  document.getElementById('modal-fact-bg').hidden = false;
+}
+
+function svcCerrarModalFactura() {
+  document.getElementById('modal-fact-bg').hidden = true;
+}
+
+function svcGuardarFactura() {
+  const usd = parseFloat(document.getElementById('fact-usd').value);
+  const err = document.getElementById('fact-modal-err');
+  if (isNaN(usd) || usd <= 0) { err.textContent = 'Ingresá un monto válido.'; err.hidden = false; return; }
+
+  const svcId = document.getElementById('fact-svc-id').value;
+  const svc = svcData.servicios.find(s => s.id === svcId);
+  if (!svc) return;
+  if (!svc.facturas) svc.facturas = [];
+
+  const factura = {
+    id: svcFactEditId || svcUuid(),
+    svcId,
+    periodo: document.getElementById('fact-periodo').value,
+    montoUSD: usd,
+    montoARS: parseFloat(document.getElementById('fact-ars').value) || Math.round(usd * (parseFloat(svcData.config.cotizacionUSD)||1200)),
+    fecha: document.getElementById('fact-fecha').value,
+    linkFactura: document.getElementById('fact-link').value.trim(),
+    notas: document.getElementById('fact-notas').value.trim(),
+  };
+
+  if (svcFactEditId) {
+    const idx = svc.facturas.findIndex(f => f.id === svcFactEditId);
+    if (idx >= 0) svc.facturas[idx] = factura;
+  } else {
+    svc.facturas.push(factura);
+  }
+
+  svcSave();
+  svcCerrarModalFactura();
+  svcRender();
+  toast('Factura guardada');
+}
+
+function svcDeleteFactura(svcId, factId) {
+  const svc = svcData.servicios.find(s => s.id === svcId);
+  if (!svc || !confirm('¿Eliminar esta factura?')) return;
+  svc.facturas = (svc.facturas || []).filter(f => f.id !== factId);
+  svcSave();
+  svcRender();
+  toast('Factura eliminada');
+}
+
+async function svcSincronizarRender() {
+  const btn = document.getElementById('btn-svc-sync');
+  btn.disabled = true;
+  btn.textContent = 'Sincronizando…';
+  let ok = 0, err = 0;
+
+  for (const svc of svcData.servicios) {
+    if (svc.proveedor !== 'Render' || !svc.apiKey) continue;
+    try {
+      const r = await fetch('https://api.render.com/v1/services?limit=20', {
+        headers: { Authorization: `Bearer ${svc.apiKey}`, Accept: 'application/json' }
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+      const services = Array.isArray(data) ? data.map(d => d.service || d) : (data.services || []);
+      const match = services.find(s => (s.name || '').toLowerCase() === svc.nombre.toLowerCase() || services.length === 1);
+      svc.renderStatus = {
+        ok: match ? (match.status === 'live' || match.suspended === false) : true,
+        status: match?.status || 'unknown',
+        fetchedAt: new Date().toISOString(),
+        services: services.map(s => ({ id: s.id, name: s.name, status: s.status, type: s.type }))
+      };
+      ok++;
+    } catch(e) {
+      svc.renderStatus = { ok: false, status: 'error: ' + e.message, fetchedAt: new Date().toISOString() };
+      err++;
+    }
+  }
+
+  svcSave();
+  svcRender();
+  const ts = new Date().toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit' });
+  document.getElementById('svc-sync-ts').textContent = `Última sync: ${ts} · ${ok} OK${err ? ` · ${err} error${err>1?'s':''}` : ''}`;
+  btn.disabled = false;
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Sincronizar con Render`;
+  toast(ok > 0 ? `${ok} servicio${ok>1?'s':''} sincronizado${ok>1?'s':''}` : 'Sin servicios Render con API key configurada');
+}
+
 // BOOT
 (function init() {
   // Bind all event listeners first — must run regardless of auth state
@@ -2189,6 +2785,8 @@ async function loadUso() {
     if (!document.getElementById('modal-delete-bg').hidden) closeDeleteModal();
     if (!document.getElementById('modal-fiscal-bg').hidden) closeFiscalModal();
     if (!document.getElementById('modal-pago-bg').hidden) closePagoModal();
+    if (!document.getElementById('modal-svc-bg').hidden) svcCerrarModal();
+    if (!document.getElementById('modal-fact-bg').hidden) svcCerrarModalFactura();
   });
 
   // Decide which view to show
