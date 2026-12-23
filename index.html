@@ -1,5 +1,5 @@
 <title>Punto32 Admin</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
@@ -329,6 +329,23 @@ textarea { resize: vertical; min-height: 80px; }
   /* — se muestran como data-label en modo tarjeta — */
   .uso-hist-tbl-wrap th:nth-child(n+3),
   .uso-hist-tbl-wrap td:nth-child(n+3) { display: none; }
+
+  /* Log panel: altura compacta en móvil */
+  .log-body { min-height: 220px; max-height: 320px; font-size: 10.5px; }
+  .log-panel-header { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+  .log-filter { width: 100%; }
+
+  /* Tabs: padding lateral reducido para caber más */
+  .tab-btn { padding: 9px 10px; font-size: 12px; }
+
+  /* Contabilidad charts: 1 col */
+  .cont-charts-grid { grid-template-columns: 1fr !important; }
+
+  /* Servicios: ocultar columna de host en móvil */
+  .svc-tbl th:nth-child(3), .svc-tbl td:nth-child(3) { display: none; }
+
+  /* Auth card en pantallas muy pequeñas */
+  .auth-card { padding: 24px 16px; }
 }
 </style>
 
@@ -1143,7 +1160,7 @@ async function verifyToken(token) {
 
 // TABS
 function switchTab(tab) {
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-btn').forEach(b => { b.classList.toggle('active', b.dataset.tab === tab); if (b.dataset.tab === tab) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); });
   ['clientes','gestion','auditoria','fiscales','contabilidad','uso','servicios','logs'].forEach(t => document.getElementById(`tab-${t}`).hidden = t !== tab);
   if (tab === 'clientes')       loadClientes();
   if (tab === 'gestion')        loadGestion(true);
