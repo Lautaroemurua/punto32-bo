@@ -408,6 +408,7 @@ textarea { resize: vertical; min-height: 80px; }
         Servicios
         <span class="tab-badge" id="badge-svc" hidden>0</span>
       </button>
+      <button class="tab-btn" data-tab="logs" role="tab">Logs</button>
     </div>
 
     <!-- CLIENTES -->
@@ -688,6 +689,69 @@ textarea { resize: vertical; min-height: 80px; }
 
       <!-- Resumen facturas globales -->
       <div id="svc-facturas-resumen" style="margin-top:24px"></div>
+    </div>
+
+    <!-- LOGS -->
+    <div id="tab-logs" hidden>
+      <style>
+        .logs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        @media (max-width: 800px) { .logs-grid { grid-template-columns: 1fr; } }
+        .log-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+        .log-panel-header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--card); flex-shrink: 0; }
+        .log-panel-title { font-family: var(--ff-h); font-size: 13px; font-weight: 600; flex: 1; }
+        .log-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+        .log-dot.ok { background: var(--ok); }
+        .log-dot.err { background: var(--danger); }
+        .log-dot.loading { background: var(--warn); animation: pulse .8s infinite; }
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+        .log-filter { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; color: var(--text); font-family: monospace; font-size: 12px; padding: 4px 8px; width: 120px; outline: none; }
+        .log-filter:focus { border-color: var(--accent); }
+        .log-body { flex: 1; overflow-y: auto; font-family: 'Courier New', monospace; font-size: 11.5px; line-height: 1.55; padding: 10px 12px; background: #0a0c14; color: #c9d1e0; min-height: 420px; max-height: 600px; white-space: pre-wrap; word-break: break-all; }
+        .log-body .l-ts  { color: #4a5568; }
+        .log-body .l-err { color: #f87171; }
+        .log-body .l-warn { color: #fbbf24; }
+        .log-body .l-info { color: #60a5fa; }
+        .log-body .l-fe  { color: #a78bfa; }
+        .log-body .l-hl  { background: rgba(252,211,77,.15); border-radius: 2px; }
+        .log-empty { color: #4a5568; text-align: center; padding: 60px 20px; }
+      </style>
+      <div class="toolbar" style="margin-bottom:14px">
+        <button class="btn btn-outline btn-sm" id="btn-refresh-logs">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Actualizar
+        </button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer">
+          <input type="checkbox" id="chk-logs-auto" style="accent-color:var(--accent)"> Auto (30s)
+        </label>
+        <div style="flex:1"></div>
+        <div style="font-size:12px;color:var(--muted)" id="logs-ts"></div>
+      </div>
+      <div class="logs-grid">
+        <!-- Producción -->
+        <div class="log-panel">
+          <div class="log-panel-header">
+            <div class="log-dot" id="log-dot-prod"></div>
+            <div class="log-panel-title">Producción <span style="font-size:11px;font-weight:400;color:var(--muted)">factura-pro-backend</span></div>
+            <input class="log-filter" id="log-filter-prod" placeholder="filtrar…" title="Filtrar líneas">
+            <button class="btn-icon" id="btn-copy-prod" title="Copiar logs">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+          <div class="log-body" id="log-body-prod"><div class="log-empty">Cargando…</div></div>
+        </div>
+        <!-- Dev / Alpha -->
+        <div class="log-panel">
+          <div class="log-panel-header">
+            <div class="log-dot" id="log-dot-dev"></div>
+            <div class="log-panel-title">Dev / Alpha <span style="font-size:11px;font-weight:400;color:var(--muted)">punto32-backend</span></div>
+            <input class="log-filter" id="log-filter-dev" placeholder="filtrar…" title="Filtrar líneas">
+            <button class="btn-icon" id="btn-copy-dev" title="Copiar logs">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+          <div class="log-body" id="log-body-dev"><div class="log-empty">Cargando…</div></div>
+        </div>
+      </div>
     </div>
 
     <!-- SOLICITUDES FISCALES -->
@@ -1080,7 +1144,7 @@ async function verifyToken(token) {
 // TABS
 function switchTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ['clientes','gestion','auditoria','fiscales','contabilidad','uso','servicios'].forEach(t => document.getElementById(`tab-${t}`).hidden = t !== tab);
+  ['clientes','gestion','auditoria','fiscales','contabilidad','uso','servicios','logs'].forEach(t => document.getElementById(`tab-${t}`).hidden = t !== tab);
   if (tab === 'clientes')       loadClientes();
   if (tab === 'gestion')        loadGestion(true);
   if (tab === 'auditoria')      loadLog();
@@ -1088,6 +1152,8 @@ function switchTab(tab) {
   if (tab === 'contabilidad')   loadContabilidad(true);
   if (tab === 'uso')            loadUso();
   if (tab === 'servicios')      initServicios();
+  if (tab === 'logs')           loadLogs(true);
+  if (tab !== 'logs')           logsSetAuto(false);
 }
 
 // UTILS
@@ -3108,6 +3174,86 @@ async function svcSincronizarRender() {
   btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Sincronizar con Render`;
 }
 
+// ── LOGS ──────────────────────────────────────────────────────────────────────
+let logsRaw = { prod: [], dev: [] };
+let logsAutoTimer = null;
+
+function logColorize(line, filter) {
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let text = esc(line);
+  // Clases por contenido
+  let cls = '';
+  if (/error|exception|fatal|ERR!/i.test(line)) cls = 'l-err';
+  else if (/warn/i.test(line)) cls = 'l-warn';
+  else if (/\[FE\]/.test(line)) cls = 'l-fe';
+  else if (/info|GET|POST|PUT|DELETE/i.test(line)) cls = 'l-info';
+
+  // Resaltar filtro
+  if (filter) {
+    const re = new RegExp(`(${filter.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+    text = text.replace(re, '<span class="l-hl">$1</span>');
+  }
+
+  return `<span class="${cls}">${text}</span>`;
+}
+
+function renderLogBody(env) {
+  const body = document.getElementById(`log-body-${env}`);
+  const filter = document.getElementById(`log-filter-${env}`).value.trim().toLowerCase();
+  const lines = logsRaw[env];
+
+  if (!lines.length) {
+    body.innerHTML = '<div class="log-empty">Sin logs disponibles</div>';
+    return;
+  }
+
+  const filtered = filter ? lines.filter(l => l.toLowerCase().includes(filter)) : lines;
+  if (!filtered.length) {
+    body.innerHTML = '<div class="log-empty">Sin coincidencias para "' + filter + '"</div>';
+    return;
+  }
+
+  body.innerHTML = filtered.map(l => logColorize(l, filter)).join('\n');
+  body.scrollTop = body.scrollHeight;
+}
+
+async function loadLogs(showLoading = false) {
+  const dot = { prod: document.getElementById('log-dot-prod'), dev: document.getElementById('log-dot-dev') };
+  for (const env of ['prod', 'dev']) {
+    if (showLoading) {
+      dot[env].className = 'log-dot loading';
+      document.getElementById(`log-body-${env}`).innerHTML = '<div class="log-empty">Cargando…</div>';
+    }
+  }
+
+  await Promise.all(['prod', 'dev'].map(async (env) => {
+    try {
+      const data = await api(`/admin/render-logs?env=${env}&limit=300`);
+      // Render devuelve array de { log: { timestamp, message } } o solo strings
+      logsRaw[env] = (Array.isArray(data) ? data : (data.logs || []))
+        .map(entry => {
+          if (typeof entry === 'string') return entry;
+          const msg = entry.log?.message ?? entry.message ?? JSON.stringify(entry);
+          const ts  = entry.log?.timestamp ?? entry.timestamp ?? '';
+          return ts ? `[${ts.slice(0,19).replace('T',' ')}] ${msg}` : msg;
+        });
+      dot[env].className = 'log-dot ok';
+    } catch (e) {
+      logsRaw[env] = [`[ERROR] ${e.message}`];
+      dot[env].className = 'log-dot err';
+    }
+    renderLogBody(env);
+  }));
+
+  document.getElementById('logs-ts').textContent =
+    'Actualizado: ' + new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function logsSetAuto(on) {
+  clearInterval(logsAutoTimer);
+  if (on) logsAutoTimer = setInterval(() => loadLogs(), 30000);
+}
+
 // BOOT
 (function init() {
   // Bind all event listeners first — must run regardless of auth state
@@ -3122,6 +3268,16 @@ async function svcSincronizarRender() {
   document.getElementById('btn-refresh-c').addEventListener('click', loadClientes);
   document.getElementById('btn-refresh-g').addEventListener('click', () => loadGestion(true));
   document.getElementById('btn-refresh-l').addEventListener('click', loadLog);
+  document.getElementById('btn-refresh-logs').addEventListener('click', () => loadLogs(true));
+  document.getElementById('chk-logs-auto').addEventListener('change', e => logsSetAuto(e.target.checked));
+  document.getElementById('btn-copy-prod').addEventListener('click', () => {
+    navigator.clipboard.writeText(logsRaw.prod.join('\n')).then(() => toast('Logs prod copiados'));
+  });
+  document.getElementById('btn-copy-dev').addEventListener('click', () => {
+    navigator.clipboard.writeText(logsRaw.dev.join('\n')).then(() => toast('Logs dev copiados'));
+  });
+  document.getElementById('log-filter-prod').addEventListener('input', () => renderLogBody('prod'));
+  document.getElementById('log-filter-dev').addEventListener('input', () => renderLogBody('dev'));
   document.getElementById('btn-refresh-f').addEventListener('click', () => loadSolicitudesFiscales(true));
   document.getElementById('sel-fiscal-estado').addEventListener('change', () => loadSolicitudesFiscales(true));
   // btn-refresh-acc y sel-acciones-estado ya no existen (fusionados en gestion)
