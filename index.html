@@ -3229,13 +3229,13 @@ async function loadLogs(showLoading = false) {
   await Promise.all(['prod', 'dev'].map(async (env) => {
     try {
       const data = await api(`/admin/render-logs?env=${env}&limit=300`);
-      // Render devuelve array de { log: { timestamp, message } } o solo strings
       logsRaw[env] = (Array.isArray(data) ? data : (data.logs || []))
         .map(entry => {
           if (typeof entry === 'string') return entry;
-          const msg = entry.log?.message ?? entry.message ?? JSON.stringify(entry);
-          const ts  = entry.log?.timestamp ?? entry.timestamp ?? '';
-          return ts ? `[${ts.slice(0,19).replace('T',' ')}] ${msg}` : msg;
+          const msg = entry.message ?? entry.log?.message ?? JSON.stringify(entry);
+          const ts  = entry.timestamp ?? entry.log?.timestamp ?? '';
+          const lvl = entry.level && entry.level !== 'info' ? `[${entry.level.toUpperCase()}] ` : '';
+          return ts ? `[${ts.slice(0,19).replace('T',' ')}] ${lvl}${msg}` : `${lvl}${msg}`;
         });
       dot[env].className = 'log-dot ok';
     } catch (e) {
